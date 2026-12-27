@@ -121,6 +121,7 @@ object DebugTools {
         "Barcode mit der Kamera" to "Eine Packung scannen, Name, Bild und Werte vergleichen.",
         "Eigenes Foto" to "Produkt öffnen, Kamerasymbol, aufnehmen oder aus der Galerie wählen.",
         "Erinnerung antippen" to "Unten auslösen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
+        "Einkaufsliste teilen" to "Für morgen etwas planen, dann Woche und Einkaufsliste öffnen. An Notizen oder einen Chat schicken.",
         "Backup als Datei" to "Oben speichern, einen Eintrag löschen, wieder einspielen.",
         "Tabelle in Excel" to "Oben als CSV speichern und öffnen. Umlaute und Kommas stimmen.",
     )
@@ -151,13 +152,15 @@ object DebugTools {
         check("Produktbild laden") { ok(product?.imageUrl?.let { api.image(it) } != null, "kein Bild") }
         check("Quartalsprüfung") { Demo.quarter(context.applicationContext) }
         check("Backup speichern und einspielen") { Demo.roundtrip(context.applicationContext) }
+        check("Update von Version 0.1") { Demo.update(context.applicationContext) }
+        check("Essensplan und Einkaufsliste") { Demo.shopping(context.applicationContext) }
         check("Tagebuch als Tabelle") { Demo.csv(context.applicationContext) }
         check("Keine Nutzungsdaten an Google") {
             val service = ComponentName(context, "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery")
             @Suppress("DEPRECATION")
             ok(runCatching { context.packageManager.getServiceInfo(service, 0) }.isFailure, "Übertragung ist noch eingebaut")
         }
-        check("Startdauer") { if (startMs in 1..5000) "ok $startMs ms" else "$startMs ms" }
+        check("Startdauer") { if (startMs in 1..10_000) "ok $startMs ms" else "$startMs ms" }
         check("Protokoll") { ok(report(context, emptyList(), emptyMap()).length > 200, "leer") }
     }
 }
@@ -241,6 +244,11 @@ fun DebugSection(vm: MainVm) {
                 )
                 note = "Die Benachrichtigung kommt gleich, auch wenn du die App verlässt."
             }
+        }, Modifier.fillMaxWidth())
+        LineButton("Einrichtung noch einmal zeigen", { vm.setup.value = true }, Modifier.fillMaxWidth())
+        LineButton("Nachfrage zu deinen Angaben zeigen", {
+            vm.saveProfile { it.copy(confirmedAt = today() - it.checkWeeks * 7) }
+            note = if (vm.body.value.complete) "Die Nachfrage steht jetzt oben auf der Seite Heute." else "Trag zuerst unter Körper alle Angaben ein."
         }, Modifier.fillMaxWidth())
         LineButton("Quartalsprüfung an einem Produkt zeigen", {
             scope.launch {

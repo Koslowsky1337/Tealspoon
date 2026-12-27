@@ -2,6 +2,7 @@ package app.tealspoon.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,12 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.tealspoon.MEALS
+import app.tealspoon.core.Periods
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sport
 import app.tealspoon.core.Sports
 import app.tealspoon.core.Totals
 import app.tealspoon.data.SportEntry
 import app.tealspoon.data.searchKey
+import app.tealspoon.today
+import java.time.LocalDate
 import java.time.LocalTime
 
 private const val DAY = 86_400_000L
@@ -64,7 +68,8 @@ fun AmountSheet(
     title: String, unit: String, start: Double, meal: Int?, quick: List<Pair<String, Double>>,
     totals: (Double) -> Totals, confirm: String, onClose: () -> Unit,
     modes: List<String>? = null, mode: Int = 0, onMode: (Int) -> Unit = {},
-    onDelete: (() -> Unit)? = null, onConfirm: (Double, Int) -> Unit,
+    extra: Pair<String, () -> Unit>? = null, onDelete: (() -> Unit)? = null, day: Long? = null, onDay: (Long) -> Unit = {},
+    onConfirm: (Double, Int) -> Unit,
 ) {
     var text by remember(mode) { mutableStateOf(plain(start)) }
     var m by remember { mutableIntStateOf(meal ?: 0) }
@@ -77,14 +82,45 @@ fun AmountSheet(
             Field("Menge", text, { text = it }, Modifier.fillMaxWidth(), number = true, suffix = unit, last = true)
             if (quick.isNotEmpty()) Chips { quick.forEach { (l, v) -> Chip(l, amount == v, { text = plain(v) }) } }
             if (meal != null) Chips { MEALS.forEachIndexed { i, l -> Chip(l, m == i, { m = i }) } }
+            if (day != null) DayChips(day, onDay)
             Row(Modifier.fillMaxWidth().clip(Corner).background(C.Label).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Txt("${fmt(t.kcal)} kcal", T.mid, C.Ink)
                 Txt("${fmt(t.protein, 1)} g Eiweiß", T.mid, C.Ink)
             }
             MainButton(confirm, { onConfirm(amount, m) }, Modifier.fillMaxWidth(), enabled = amount > 0)
+            if (extra != null) LineButton(extra.first, extra.second, Modifier.fillMaxWidth())
             if (onDelete != null) LineButton("Eintrag löschen", onDelete, Modifier.fillMaxWidth(), color = C.Warn)
         }
     }
+}
+
+val WEEKDAYS = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+private fun chipDay(day: Long): String = when (day - today()) {
+    0L -> "Heute"
+    1L -> "Morgen"
+    else -> LocalDate.ofEpochDay(day).let { "${WEEKDAYS[it.dayOfWeek.value - 1]} ${it.dayOfMonth}.${it.monthValue}." }
+}
+
+/** Heute oder einer der nächsten Tage. */
+@Composable
+private fun DayChips(day: Long, onDay: (Long) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val days = (today()..today() + 7).toList().let { if (day in it) it else it + day }
+    days.forEach { d -> Chip(chipDay(d), d == day, { onDay(d) }) }
+}
+
+/** Einen Tag auf einen oder mehrere andere kopieren. Dort gilt alles als geplant. */
+@Composable
+fun CopySheet(from: Long, count: Int, onClose: () -> Unit, onCopy: (Set<Long>) -> Unit) = Sheet(onClose) {
+    var picked by remember { mutableStateOf(emptySet<Long>()) }
+    Heading("Diesen Tag kopieren", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Gap(4.dp)
+    Txt(if (count == 1) "Der Eintrag wird an den gewählten Tagen eingeplant." else "Alle $count Einträge werden an den gewählten Tagen eingeplant.", T.body, C.Body)
+    Gap(14.dp)
+    val start = maxOf(today(), Periods.week(from).first)
+    Chips { (start..start + 14).filter { it != from }.forEach { d -> Chip(chipDay(d), d in picked, { picked = if (d in picked) picked - d else picked + d }) } }
+    Gap(16.dp)
+    MainButton(when (picked.size) { 0 -> "Tage wählen"; 1 -> "Auf einen Tag kopieren"; else -> "Auf ${picked.size} Tage kopieren" }, { onCopy(picked) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty())
 }
 
 /** Einfache Rückfrage. */

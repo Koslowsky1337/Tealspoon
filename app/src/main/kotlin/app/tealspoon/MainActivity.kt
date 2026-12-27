@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -61,6 +62,7 @@ import app.tealspoon.ui.C
 import app.tealspoon.ui.Corner
 import app.tealspoon.ui.EditProductScreen
 import app.tealspoon.ui.I
+import app.tealspoon.ui.LicensesScreen
 import app.tealspoon.ui.PickScreen
 import app.tealspoon.ui.ProductScreen
 import app.tealspoon.ui.ProductsScreen
@@ -70,6 +72,8 @@ import app.tealspoon.ui.ReviewScreen
 import app.tealspoon.ui.ScanScreen
 import app.tealspoon.ui.ScienceScreen
 import app.tealspoon.ui.SettingsScreen
+import app.tealspoon.ui.SetupScreen
+import app.tealspoon.ui.ShoppingScreen
 import app.tealspoon.ui.SportQuestion
 import app.tealspoon.ui.T
 import app.tealspoon.ui.TealspoonTheme
@@ -109,10 +113,11 @@ class MainActivity : ComponentActivity() {
         vm.open.value = target
     }
 
-    /** Nach Mitternacht zurück auf heute, wenn die App im Hintergrund war. */
+    /** Die App zeigt immer zuerst heute: nach Mitternacht, oder wenn sie länger als 15 Minuten im Hintergrund war. */
     private var leftOn = today()
-    override fun onStop() { super.onStop(); leftOn = today() }
-    override fun onStart() { super.onStart(); if (today() != leftOn) vm.day.value = today() }
+    private var leftAt = 0L
+    override fun onStop() { super.onStop(); leftOn = today(); leftAt = SystemClock.elapsedRealtime() }
+    override fun onStart() { super.onStart(); if (today() != leftOn || leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 900_000) vm.showToday() }
 }
 
 private val tabs = listOf("today", "products", "recipes", "body")
@@ -120,6 +125,11 @@ private val tabs = listOf("today", "products", "recipes", "body")
 @Composable
 private fun Root(vm: MainVm) {
     LaunchedEffect(Unit) { DebugTools.started() }
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    if (setup) {
+        Box(Modifier.fillMaxSize().background(C.Ground).statusBarsPadding().navigationBarsPadding()) { SetupScreen(vm) }
+        return
+    }
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route?.substringBefore('/')?.substringBefore('?') ?: "today"
@@ -135,7 +145,7 @@ private fun Root(vm: MainVm) {
     val open by vm.open.collectAsStateWithLifecycle()
     LaunchedEffect(open) {
         when (open) {
-            Open.SPORT, Open.SPORT_YES -> { vm.day.value = today(); go("today") }
+            Open.SPORT, Open.SPORT_YES -> { vm.showToday(); go("today") }
             Open.REVIEW -> { vm.productFilter.value = 1; go("products"); vm.open.value = null }
         }
     }
@@ -145,7 +155,7 @@ private fun Root(vm: MainVm) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f).then(if (route in tabs) Modifier else Modifier.navigationBarsPadding())) { Routes(vm, nav, ::go, ::fromScan, ::back) }
             NewAchievement(vm, if (route in tabs) Modifier else Modifier.navigationBarsPadding()) { go("achievements") }
-            if (route in tabs) NavBar(route, ::go)
+            if (route in tabs) NavBar(route) { if (it == "today") vm.showToday(); go(it) }
         }
     }
 }
@@ -177,6 +187,8 @@ private fun Routes(vm: MainVm, nav: NavHostController, go: (String) -> Unit, fro
         composable("achievements") { AchievementsScreen(vm, back) }
         composable("settings") { SettingsScreen(vm, back, go) }
         composable("science") { ScienceScreen(back) }
+        composable("licenses") { LicensesScreen(back) }
+        composable("shopping/{range}", listOf(navArgument("range") { type = NavType.IntType })) { ShoppingScreen(vm, it.arguments!!.getInt("range"), back, go) }
     }
 }
 

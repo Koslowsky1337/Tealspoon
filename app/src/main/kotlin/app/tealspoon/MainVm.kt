@@ -7,11 +7,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tealspoon.core.Achievement
 import app.tealspoon.core.Achievements
+import app.tealspoon.core.Aisle
+import app.tealspoon.core.DaySum
 import app.tealspoon.core.EnergyPlan
 import app.tealspoon.core.PlanInput
 import app.tealspoon.core.Portion
 import app.tealspoon.core.RecipeMath
 import app.tealspoon.core.Science
+import app.tealspoon.core.Sports
 import app.tealspoon.core.Stats
 import app.tealspoon.core.Totals
 import app.tealspoon.data.Backup
@@ -45,6 +48,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -54,6 +58,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 fun today(): Long = LocalDate.now().toEpochDay()
+
+/** So weit im Voraus lässt sich Essen planen. */
+const val PLAN_DAYS = 28L
 
 val MEALS = listOf("Frühstück", "Mittagessen", "Abendessen", "Snacks")
 
@@ -73,12 +80,34 @@ data class BodyState(
 
     fun sportKcal(day: Long): Double = sportEntries[day].orEmpty().sumOf { it.kcal }
 
+    /** Reicht das für Grundumsatz und Tagesziel? */
+    val complete: Boolean get() = profile.sex != null && profile.birthDay != null && profile.heightCm != null && weights.isNotEmpty()
+
+    /** Ist es Zeit, die Angaben wieder zu bestätigen? Vor der ersten Bestätigung zählt die letzte Messung. */
+    fun checkDue(day: Long): Boolean {
+        val since = profile.confirmedAt.takeIf { it > 0 } ?: weights.lastOrNull()?.day ?: return false
+        return complete && day - since >= profile.checkWeeks * 7
+    }
+
     fun planFor(day: Long): EnergyPlan? = Science.plan(
         PlanInput(
             sex = profile.sex, ageYears = ageOn(day), heightCm = profile.heightCm, weightKg = weightOn(day),
             bodyFatPercent = profile.bodyFat, pal = profile.pal, goal = profile.goal,
             proteinFactor = profile.proteinFactor, addSport = profile.addSport, sportKcal = sportKcal(day),
         ),
+    )
+}
+
+/** Ein Tag für die Wochen- und Monatsansicht. */
+fun daySum(day: Long, entries: List<DiaryEntry>, body: BodyState): DaySum {
+    val (planned, eaten) = entries.partition { it.planned }
+    val plan = body.planFor(day)?.takeIf { it.adult }
+    val sport = body.sportEntries[day].orEmpty()
+    return DaySum(
+        day = day, kcal = eaten.sumOf { it.kcal }, protein = eaten.sumOf { it.protein }, planned = planned.sumOf { it.kcal },
+        target = plan?.target, proteinGoal = plan?.protein, logged = eaten.isNotEmpty(),
+        sport = body.sportDays[day] == SportAnswer.YES, sportMinutes = sport.sumOf { it.minutes }, sportKcal = sport.sumOf { it.kcal },
+        activeMinutes = sport.sumOf { Sports.activeMinutes(it.code, it.minutes) },
     )
 }
 
@@ -95,6 +124,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
     val day = MutableStateFlow(today())
+    /** Ansicht auf der Startseite: 0 Tag, 1 Woche, 2 Monat. */
+    val view = MutableStateFlow(0)
+
+    fun showToday() {
+        day.value = today()
+        view.value = 0
+    }
+
+    /** Die Einrichtung läuft. Bleibt an, auch wenn unterwegs schon alles Nötige eingetragen ist. */
+    val setup = MutableStateFlow(false)
 
     val allProducts: StateFlow<List<Product>> = dao.products().state(emptyList())
     val products: StateFlow<List<Product>> = dao.products().map { l -> l.filter { !it.archived } }.state(emptyList())
@@ -128,6 +167,15 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            var first = true
+            body.filter { it.loaded }.collect { b ->
+                val p = b.profile
+                val blank = p.sex == null && p.birthDay == null && p.heightCm == null && b.weights.isEmpty()
+                if (!p.setupDone && (blank || first && !b.complete)) setup.value = true
+                first = false
+            }
+        }
+        viewModelScope.launch {
             stats.debounce(400).collect { s ->
                 val fresh = Achievements.all.filter { it.progress(s) >= it.goal && dao.insert(Unlocked(it.id, System.currentTimeMillis())) != -1L }
                 if (fresh.isNotEmpty()) news.send(fresh)
@@ -135,8 +183,12 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun buildStats(products: List<Product>, recipes: List<RecipeWithItems>, diary: List<DiaryEntry>, body: BodyState, counters: List<Counter>): Stats {
+    private fun buildStats(products: List<Product>, recipes: List<RecipeWithItems>, all: List<DiaryEntry>, body: BodyState, counters: List<Counter>): Stats {
+        val diary = all.filter { !it.planned }
         val byDay = diary.groupBy { it.day }
+        val green = products.filter { it.shelf == Aisle.PRODUCE || it.blsCode?.firstOrNull() in listOf('F', 'G') }.map { it.id }.toSet()
+        val greenRecipes = recipes.filter { r -> r.items.any { it.productId in green } }.map { it.recipe.id }.toSet()
+        val sport = body.sportEntries.values.flatten()
         val foods = byDay.mapValues { (_, l) -> l.map { it.productId?.let { p -> "p$p" } ?: it.recipeId?.let { r -> "r$r" } ?: it.name }.toSet() }
         fun counter(n: String) = counters.firstOrNull { it.name == n }?.value ?: 0
         return Stats(
@@ -152,6 +204,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             weightDays = body.weights.map { it.day }.toSet(),
             reviewed = counter(Counter.REVIEWED),
             backups = counter(Counter.BACKUPS),
+            ownProducts = products.count { it.source == Source.OWN },
+            fullDays = byDay.count { (_, l) -> l.map { it.meal }.containsAll(listOf(0, 1, 2)) },
+            greenDays = byDay.count { (_, l) -> l.any { it.productId in green || it.recipeId in greenRecipes } },
+            sportKinds = sport.map { it.code + if (it.code == Sports.OTHER) it.name.lowercase() else "" }.toSet().size,
+            sportMinutes = sport.sumOf { it.minutes },
+            planned = counter(Counter.PLANNED),
+            plannedEaten = counter(Counter.PLANNED_EATEN),
+            lists = counter(Counter.LISTS),
+            confirmed = counter(Counter.CONFIRMED),
+            setUp = body.complete,
         )
     }
 
@@ -210,33 +272,59 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     // ---------- Tagebuch ----------
 
-    fun eat(product: Product, amount: Double, meal: Int, day: Long) = viewModelScope.launch {
-        val p = Portion(amount, product.nutrition)
+    /** Für kommende Tage ist ein Eintrag geplant und zählt erst, wenn er abgehakt ist. */
+    private suspend fun add(e: DiaryEntry, t: Totals) {
+        val planned = e.day > today()
         dao.insert(
-            DiaryEntry(
-                day = day, meal = meal, productId = product.id, name = product.name, amount = amount, unit = product.unit,
-                kcal = p.kcal, protein = p.protein, fat = p.fat, carbs = p.carbs, createdAt = System.currentTimeMillis(),
+            e.copy(
+                kcal = t.kcal, protein = t.protein, fat = t.fat, carbs = t.carbs, satFat = t.satFat, sugar = t.sugar, fiber = t.fiber, salt = t.salt,
+                createdAt = System.currentTimeMillis(), planned = planned,
             ),
+        )
+        if (planned) repo.count(Counter.PLANNED)
+    }
+
+    fun eat(product: Product, amount: Double, meal: Int, day: Long) = viewModelScope.launch {
+        add(
+            DiaryEntry(day = day, meal = meal, productId = product.id, name = product.name, amount = amount, unit = product.unit, kcal = 0.0, protein = 0.0),
+            RecipeMath.total(listOf(Portion(amount, product.nutrition))),
         )
     }
 
     fun eat(recipe: RecipeWithItems, amount: Double, inPortions: Boolean, meal: Int, day: Long) = viewModelScope.launch {
         val items = portions(recipe)
-        val t: Totals = if (inPortions) RecipeMath.perPortion(items, recipe.recipe.portions) * amount
-        else RecipeMath.per100(items, recipe.recipe.cookedWeight) * (amount / 100.0)
-        dao.insert(
-            DiaryEntry(
-                day = day, meal = meal, recipeId = recipe.recipe.id, name = recipe.recipe.name, amount = amount,
-                unit = if (inPortions) "Portion" else "g", kcal = t.kcal, protein = t.protein, fat = t.fat, carbs = t.carbs,
-                createdAt = System.currentTimeMillis(),
-            ),
+        add(
+            DiaryEntry(day = day, meal = meal, recipeId = recipe.recipe.id, name = recipe.recipe.name, amount = amount, unit = if (inPortions) "Portion" else "g", kcal = 0.0, protein = 0.0),
+            if (inPortions) RecipeMath.perPortion(items, recipe.recipe.portions) * amount else RecipeMath.per100(items, recipe.recipe.cookedWeight) * (amount / 100.0),
         )
     }
+
+    fun markEaten(list: List<DiaryEntry>) = viewModelScope.launch {
+        list.forEach { dao.update(it.copy(planned = false)) }
+        repo.count(Counter.PLANNED_EATEN, list.size)
+    }
+
+    fun markPlanned(e: DiaryEntry) = viewModelScope.launch { dao.update(e.copy(planned = true)) }
+
+    /** Alle Einträge eines Tages auf andere Tage übernehmen, dort als Plan. */
+    fun copyDay(from: Long, to: Set<Long>) = viewModelScope.launch {
+        val entries = diary.value.filter { it.day == from }
+        val now = System.currentTimeMillis()
+        dao.insertDiary(to.flatMap { d -> entries.map { it.copy(id = 0, day = d, planned = true, createdAt = now) } })
+        repo.count(Counter.PLANNED, entries.size * to.size)
+    }
+
+    fun countList() = viewModelScope.launch { repo.count(Counter.LISTS) }
 
     /** Menge ändern: die beim Eintragen festgehaltenen Nährwerte wachsen im gleichen Verhältnis mit. */
     fun changeAmount(e: DiaryEntry, amount: Double, meal: Int) = viewModelScope.launch {
         val f = if (e.amount > 0) amount / e.amount else 1.0
-        dao.update(e.copy(amount = amount, meal = meal, kcal = e.kcal * f, protein = e.protein * f, fat = e.fat * f, carbs = e.carbs * f))
+        dao.update(
+            e.copy(
+                amount = amount, meal = meal, kcal = e.kcal * f, protein = e.protein * f, fat = e.fat * f, carbs = e.carbs * f,
+                satFat = e.satFat?.times(f), sugar = e.sugar?.times(f), fiber = e.fiber?.times(f), salt = e.salt?.times(f),
+            ),
+        )
     }
 
     fun delete(e: DiaryEntry) = viewModelScope.launch { dao.delete(e) }
@@ -264,6 +352,18 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     fun saveProfile(change: (Profile) -> Profile) = viewModelScope.launch {
         dao.upsert(change(dao.profileNow() ?: Profile()))
+    }
+
+    fun finishSetup() = viewModelScope.launch {
+        dao.upsert((dao.profileNow() ?: Profile()).copy(setupDone = true, confirmedAt = today()))
+        showToday()
+        setup.value = false
+    }
+
+    /** Die Angaben stimmen noch. Die nächste Nachfrage kommt nach dem eingestellten Abstand. */
+    fun confirmProfile() = viewModelScope.launch {
+        dao.upsert((dao.profileNow() ?: Profile()).copy(confirmedAt = today()))
+        repo.count(Counter.CONFIRMED)
     }
 
     fun saveWeight(day: Long, kg: Double) = viewModelScope.launch { dao.upsert(WeightEntry(day, kg)) }
@@ -295,7 +395,10 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun readBackup(uri: Uri, done: (Boolean) -> Unit) = file(done) {
-        tealspoon.contentResolver.openInputStream(uri)!!.use { backup.read(it) }
+        val ok = tealspoon.contentResolver.openInputStream(uri)!!.use { backup.read(it) }
+        // Mit einem vollständigen Backup ist die Einrichtung erledigt.
+        if (ok && dao.profileNow()?.heightCm != null && dao.allWeights().isNotEmpty()) setup.value = false
+        ok
     }
 
     fun writeCsv(uri: Uri, done: (Boolean) -> Unit) = file(done) {

@@ -1,5 +1,6 @@
 package app.tealspoon.data
 
+import app.tealspoon.core.Aisle
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Science
 import java.io.IOException
@@ -8,6 +9,7 @@ import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -30,6 +32,7 @@ data class OffProduct(
     val salt: Double?,
     val servingSize: Double?,
     val imageUrl: String?,
+    val aisle: Aisle? = null,
 ) {
     val nutrition: Nutrition?
         get() = if (kcal == null || protein == null) null
@@ -91,7 +94,7 @@ class OpenFoodFacts(private val userAgent: String) {
 
     companion object {
         const val FIELDS = "code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity_unit," +
-            "serving_quantity,image_front_url,image_front_small_url,selected_images,nutriments,nutrition"
+            "serving_quantity,image_front_url,image_front_small_url,selected_images,nutriments,nutrition,categories_tags"
     }
 }
 
@@ -143,6 +146,7 @@ object OffParser {
                 salt = nutrient("salt")?.grams(),
                 servingSize = p.number("serving_quantity")?.takeIf { it in 1.0..2000.0 },
                 imageUrl = image,
+                aisle = (p["categories_tags"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.let(Aisle::ofTags),
             ),
         )
     }

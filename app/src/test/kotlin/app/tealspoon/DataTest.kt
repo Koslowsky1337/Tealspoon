@@ -1,8 +1,11 @@
 package app.tealspoon
 
+import app.tealspoon.core.Aisle
 import app.tealspoon.core.Nutrition
+import app.tealspoon.core.Shopping
 import app.tealspoon.data.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -49,6 +52,31 @@ class DataTest {
         assertEquals("Apfel roh", first("Äpfel").first())
         assertTrue(first("Kartoffeln").first().startsWith("Kartoffel "))
         assertTrue(first("xyzxyz").isEmpty())
+    }
+
+    /** Ein Backup aus Version 0.1 kennt die neuen Felder nicht und muss trotzdem vollständig ankommen. */
+    @Test fun oldBackupStillReads() {
+        val d = Json { ignoreUnknownKeys = true }.decodeFromString<BackupData>("""{"format":1,"profile":{"sex":"MALE","birthDay":8000,"heightCm":178.0,"pal":"MIXED"},
+            "products":[{"id":1,"source":"OFF","barcode":"4000540000108","name":"Haferflocken","nutrition":{"kcal":372.0,"protein":13.5}},{"id":2,"source":"BLS","blsCode":"F503100","name":"Banane roh","nutrition":{"kcal":95.0,"protein":1.1}}],
+            "diary":[{"id":1,"day":20000,"meal":0,"productId":1,"name":"Haferflocken","amount":60.0,"unit":"g","kcal":223.2,"protein":8.1}],"weights":[{"day":20000,"kg":82.5}]}""")
+        assertFalse(d.diary.single().planned); assertEquals(3, d.profile!!.checkWeeks); assertFalse(d.profile!!.setupDone)
+        assertEquals(Aisle.OTHER, d.products[0].shelf); assertEquals(Aisle.PRODUCE, d.products[1].shelf); assertEquals(82.5, d.weights.single().kg, 0.0)
+    }
+
+    @Test fun categoriesBecomeAisles() {
+        val p = found("""{"product":{"product_name":"Skyr","categories_tags":["en:dairies","en:fermented-foods","en:skyrs"],"nutriments":{"energy-kcal_100g":63,"proteins_100g":11}}}""")
+        assertEquals(Aisle.CHILLED, p.aisle)
+        assertNull(found("""{"product":{"product_name":"X","nutriments":{}}}""").aisle)
+    }
+
+    @Test fun planBecomesIngredients() {
+        val n = Nutrition(100.0, 5.0)
+        val products = listOf(Product(1, Source.OWN, name = "Nudeln", nutrition = n, packaging = "500 g", aisle = "PANTRY"), Product(2, Source.BLS, blsCode = "G560100", name = "Tomate roh", nutrition = n))
+        val recipe = RecipeWithItems(Recipe(7, "Pasta", portions = 4, cookedWeight = 2000.0), listOf(RecipeItem(1, 7, 1, 400.0), RecipeItem(2, 7, 2, 800.0)))
+        fun entry(amount: Double, unit: String, product: Long? = null, r: Long? = null, name: String = "x") = DiaryEntry(day = 1, meal = 0, productId = product, recipeId = r, name = name, amount = amount, unit = unit, kcal = 0.0, protein = 0.0)
+        val list = Shopping.build(ShoppingPlan.needs(listOf(entry(2.0, "Portion", r = 7), entry(500.0, "g", r = 7), entry(50.0, "g", 2), entry(1.0, "Portion", r = 99, name = "Alter Eintopf")), products, listOf(recipe)))
+        assertEquals(listOf("Tomate" to 650.0, "Nudeln" to 300.0, "Alter Eintopf" to 1.0), list.map { it.name to it.amount })
+        assertEquals("Alter Eintopf, 1 Portion", Shopping.line(list.last()))
     }
 
     @Test fun csvIsSafe() {

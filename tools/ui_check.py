@@ -126,6 +126,7 @@ def close_hint():
 
 def bedarf():
     fresh(demo=False)
+    tap("Überspringen")
     shot("1-start")
     tap("Angaben eintragen")
     tap("Weiblich")
@@ -384,7 +385,98 @@ def quellen():
     shot("1-quellen")
 
 
-FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen, testbereich, erinnerung]
+def einrichtung():
+    fresh(demo=False)
+    see("Willkommen bei Tealspoon")
+    shot("1-willkommen")
+    tap("Einrichten")
+    shot("2-formel")
+    tap("Männlich")
+    time.sleep(1)
+    for field, value in (("Tag", "14"), ("Monat", "5"), ("Jahr", "1990")):
+        tap(field)
+        write(value)
+    shot("3-geburt")
+    tap("Weiter")
+    for field, value in (("Größe", "178"), ("Gewicht", "82")):
+        tap(field)
+        write(value)
+    shot("4-groesse")
+    tap("Weiter")
+    shot("5-alltag")
+    tap("Sitzen, stehen und gehen")
+    shot("6-koerperfett")
+    tap("Weiß ich nicht")
+    shot("7-ziel")
+    tap("Langsam abnehmen")
+    see("Tagesziel")
+    shot("8-fertig")
+    tap("Los geht's")
+    see("kcal übrig")
+    shot("9-heute")
+
+
+def woche():
+    fresh(demo=True)
+    close_hint()
+    shot("1-heute")
+    scroll()
+    shot("2-geplant")
+    scroll(-1100)
+    tap("Woche")
+    see("kcal am Tag")
+    shot("3-woche")
+    scroll()
+    see("Essensplan")
+    shot("4-bewegung")
+    tap("Einkaufsliste", last=True)
+    see("Obst und Gemüse")
+    shot("5-liste")
+    tap("Banane")
+    shot("6-schon-da")
+    tap("Kopieren")
+    tap("Liste teilen")
+    time.sleep(2)
+    shot("7-teilen")
+    back()
+    back()
+    scroll(-1100)
+    tap("Monat")
+    see("Tage notiert")
+    shot("8-monat")
+
+
+def planen():
+    fresh(demo=True)
+    close_hint()
+    tap("Nächster Tag")
+    see("kcal geplant")
+    shot("1-morgen")
+    scroll()
+    tap("Snacks")
+    see("Snacks planen")
+    tap("Proteinriegel Haselnuss")
+    tap("Einplanen")
+    time.sleep(1)
+    scroll()
+    tap("Diesen Tag kopieren")
+    shot("2-kopieren")
+
+
+def lizenzen():
+    fresh(demo=True)
+    tap("Einstellungen")
+    shot("1-einstellungen")
+    scroll()
+    shot("2-ueber")
+    tap("Lizenzen und Datenquellen")
+    see("Koslowsky")
+    shot("3-lizenzen")
+    tap("SIL Open Font License 1.1")
+    shot("4-text")
+
+
+FEATURES = [einrichtung, woche, planen, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen, testbereich, erinnerung]
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

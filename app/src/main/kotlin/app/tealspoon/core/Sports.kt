@@ -53,5 +53,23 @@ object Sports {
         Sport("15255", "Golf", 4.5, "Sonstiges"),
     )
 
+    private val strength = setOf("02054", "02050", "02056", "02057")
+
+    /**
+     * Minuten im Sinne der WHO-Empfehlung von 2020: mäßige Ausdauer (3 bis unter 6 MET) zählt einfach, anstrengende (ab 6 MET) doppelt.
+     * Krafttraining empfiehlt die WHO zusätzlich, es zählt hier nicht mit. Eigene Sportarten zählen einfach.
+     */
+    fun activeMinutes(code: String, minutes: Int): Int {
+        if (code in strength) return 0
+        val met = byCode(code)?.met ?: return minutes
+        return when {
+            met >= 6 -> minutes * 2
+            met >= 3 -> minutes
+            else -> 0
+        }
+    }
+
+    const val WHO_MINUTES = 150
+
     fun byCode(code: String?): Sport? = all.firstOrNull { it.code == code }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -180,7 +181,7 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
     LaunchedEffect(query, found) { scroll.scrollToItem(0) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopLine(when (target) { "diary" -> MEALS[b]; "recipe" -> "Zutat hinzufügen"; else -> "Ohne Barcode" }, back) {
+        TopLine(when (target) { "diary" -> MEALS[b] + if (a > today()) " planen" else ""; "recipe" -> "Zutat hinzufügen"; else -> "Ohne Barcode" }, back) {
             if (target != "store") RoundButton(I.Code, "Barcode scannen", { go("scan") })
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -215,7 +216,7 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
         }
     }
 
-    val confirm = if (target == "recipe") "Zum Rezept hinzufügen" else "Eintragen"
+    val confirm = if (target == "recipe") "Zum Rezept hinzufügen" else if (a > today()) "Einplanen" else "Eintragen"
     fun take(p: Product, amount: Double, meal: Int) { if (target == "recipe") vm.addIngredient(a, p.id, amount) else vm.eat(p, amount, meal, a) }
     val meal = if (target == "diary") b else null
     product?.let { p ->
@@ -227,11 +228,11 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
             scope.launch { val p = vm.repo.dao.product(vm.addBls(f)); bls = null; if (p != null) take(p, x, m); back() }
         }
     }
-    recipe?.let { r -> RecipeAmount(vm, r, b, { recipe = null }) { x, inPortions, m -> vm.eat(r, x, inPortions, m, a); recipe = null; back() } }
+    recipe?.let { r -> RecipeAmount(vm, r, b, confirm, { recipe = null }) { x, inPortions, m -> vm.eat(r, x, inPortions, m, a); recipe = null; back() } }
 }
 
 @Composable
-fun RecipeAmount(vm: MainVm, r: RecipeWithItems, meal: Int, onClose: () -> Unit, onConfirm: (Double, Boolean, Int) -> Unit) {
+fun RecipeAmount(vm: MainVm, r: RecipeWithItems, meal: Int, confirm: String, onClose: () -> Unit, day: Long? = null, onDay: (Long) -> Unit = {}, onConfirm: (Double, Boolean, Int) -> Unit) {
     var mode by remember { mutableIntStateOf(0) }
     val items = vm.portions(r)
     val portion = RecipeMath.perPortion(items, r.recipe.portions)
@@ -239,8 +240,8 @@ fun RecipeAmount(vm: MainVm, r: RecipeWithItems, meal: Int, onClose: () -> Unit,
     AmountSheet(
         r.recipe.name, if (mode == 0) "Portionen" else "g", if (mode == 0) 1.0 else 300.0, meal,
         if (mode == 0) listOf(0.5, 1.0, 1.5, 2.0).map { amountText(it, "Portion") to it } else listOf(200.0, 300.0, 400.0).map { "${fmt(it)} g" to it },
-        { if (mode == 0) portion * it else per100 * (it / 100.0) }, "Eintragen", onClose,
-        modes = listOf("Portionen", "Gramm"), mode = mode, onMode = { mode = it },
+        { if (mode == 0) portion * it else per100 * (it / 100.0) }, confirm, onClose,
+        modes = listOf("Portionen", "Gramm"), mode = mode, onMode = { mode = it }, day = day, onDay = onDay,
     ) { a, m -> onConfirm(a, mode == 0, m) }
 }
 
@@ -288,9 +289,11 @@ fun ProductScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) 
         MainButton("Eintragen", { eating = true }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp))
     }
 
-    if (eating) AmountSheet(p.name, p.unit, p.servingSize ?: 100.0, mealNow(), quickAmounts(p), { totals(p, it) }, "Heute eintragen", { eating = false }) { a, m ->
-        vm.eat(p, a, m, today()); vm.day.value = today(); eating = false; go("today")
-    }
+    var eatDay by remember { mutableLongStateOf(maxOf(vm.day.value, today())) }
+    if (eating) AmountSheet(
+        p.name, p.unit, p.servingSize ?: 100.0, mealNow(), quickAmounts(p), { totals(p, it) }, if (eatDay > today()) "Einplanen" else "Heute eintragen", { eating = false },
+        day = eatDay, onDay = { eatDay = it },
+    ) { a, m -> vm.eat(p, a, m, eatDay); vm.showToday(); vm.day.value = eatDay; eating = false; go("today") }
     if (photo) Sheet({ photo = false }) {
         Heading("Bild ändern", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(16.dp)
@@ -540,7 +543,10 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
 
     if (naming) NameSheet("Rezept umbenennen", "Name", r.recipe.name, "Speichern", { naming = false }) { vm.update(r.recipe.copy(name = it)); naming = false }
     if (deleting) AskSheet("Rezept löschen?", "„${r.recipe.name}“ wird entfernt. Einträge im Tagebuch bleiben erhalten.", "Löschen", { deleting = false }) { deleting = false; back(); vm.deleteRecipe(r.recipe) }
-    if (eating) RecipeAmount(vm, r, mealNow(), { eating = false }) { a, inPortions, m -> vm.eat(r, a, inPortions, m, today()); vm.day.value = today(); eating = false; go("today") }
+    var eatDay by remember { mutableLongStateOf(maxOf(vm.day.value, today())) }
+    if (eating) RecipeAmount(vm, r, mealNow(), if (eatDay > today()) "Einplanen" else "Heute eintragen", { eating = false }, eatDay, { eatDay = it }) { a, inPortions, m ->
+        vm.eat(r, a, inPortions, m, eatDay); vm.showToday(); vm.day.value = eatDay; eating = false; go("today")
+    }
     if (weighing) Sheet({ weighing = false }) {
         var w by remember { mutableStateOf(plain(r.recipe.cookedWeight)) }
         Heading("Gewicht nach dem Kochen", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))

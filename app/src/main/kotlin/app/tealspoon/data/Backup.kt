@@ -93,11 +93,11 @@ class Backup(private val repo: Repo) {
     /** Tagebuch als CSV für Excel: Semikolon, Komma als Dezimalzeichen, UTF-8 mit BOM. */
     suspend fun writeCsv(out: OutputStream, meals: List<String>) = withContext(Dispatchers.IO) {
         out.bufferedWriter().use { w ->
-            w.write("\uFEFFDatum;Mahlzeit;Name;Menge;Einheit;kcal;Eiweiß (g);Fett (g);Kohlenhydrate (g)\r\n")
+            w.write("\uFEFFDatum;Mahlzeit;Name;Menge;Einheit;kcal;Eiweiß (g);Fett (g);Kohlenhydrate (g);Status\r\n")
             dao.allDiary().forEach { e ->
                 fun n(v: Double) = String.format(Locale.GERMANY, "%.1f", v)
                 val name = csvText(e.name)
-                w.write("${LocalDate.ofEpochDay(e.day)};${meals.getOrElse(e.meal) { "" }};$name;${n(e.amount)};${e.unit};${n(e.kcal)};${n(e.protein)};${n(e.fat)};${n(e.carbs)}\r\n")
+                w.write("${LocalDate.ofEpochDay(e.day)};${meals.getOrElse(e.meal) { "" }};$name;${n(e.amount)};${e.unit};${n(e.kcal)};${n(e.protein)};${n(e.fat)};${n(e.carbs)};${if (e.planned) "geplant" else "gegessen"}\r\n")
             }
         }
     }

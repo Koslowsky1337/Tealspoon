@@ -40,6 +40,7 @@ private fun groupIcon(group: String): ImageVector = when (group) {
     "Dranbleiben" -> I.Flame
     "Vorrat" -> I.Box
     "Küche" -> I.Pot
+    "Planung" -> I.Today
     "Bewegung" -> I.Run
     else -> I.Scale
 }
@@ -87,6 +88,7 @@ fun AchievementsScreen(vm: MainVm, back: () -> Unit) {
 @Composable
 fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
     val check by vm.check.collectAsStateWithLifecycle()
+    val body by vm.body.collectAsStateWithLifecycle()
     var message by remember { mutableStateOf<String?>(null) }
     var restore by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -102,6 +104,13 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
         TopLine("Einstellungen", back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Heading("Deine Angaben")
+                Txt("So oft fragt die App, ob Gewicht, Alltag und Ziel noch stimmen.", T.body, C.Body)
+                val weeks = listOf(2, 3, 4)
+                Segments(weeks.map { "$it Wochen" }, weeks.indexOf(body.profile.checkWeeks), { i -> vm.saveProfile { it.copy(checkWeeks = weeks[i]) } })
+                LineButton("Angaben ändern", { go("body/0") }, Modifier.fillMaxWidth())
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Backup")
                 Txt("Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu ein Backup, zum Beispiel in deiner Cloud.", T.body, C.Body)
                 MainButton("Backup speichern", { message = null; save.launch("Tealspoon-Backup-${LocalDate.now()}.zip") }, Modifier.fillMaxWidth())
@@ -116,12 +125,13 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
                 if (check.running) Txt("Das dauert etwa 5 Sekunden pro Produkt. Lass die App solange offen.", T.small, C.Soft)
                 check.message?.let { Hint(it) }
             }
-            DebugSection(vm)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Über Tealspoon")
                 LineButton("So wird gerechnet", { go("science") }, Modifier.fillMaxWidth(), color = C.Outline)
-                Txt("Version ${BuildConfig.VERSION_NAME}", T.small, C.Soft)
+                LineButton("Lizenzen und Datenquellen", { go("licenses") }, Modifier.fillMaxWidth(), color = C.Outline)
+                Txt("Version ${BuildConfig.VERSION_NAME}\n$COPYRIGHT", T.small, C.Soft)
             }
+            DebugSection(vm)
         }
     }
     if (restore) AskSheet("Backup einspielen?", "Das Backup ersetzt alles, was jetzt in der App steht.", "Datei wählen", { restore = false }) { restore = false; load.launch(arrayOf("application/zip", "application/octet-stream")) }
@@ -136,6 +146,7 @@ private val sources = listOf(
     Src("Körperfett mit Maßband", "Aus Hals, Bauch oder Taille, Hüfte und Größe. Standardfehler bei Männern 3,5 Prozentpunkte.", "Hodgdon und Beckett, Naval Health Research Center, 1984", "https://apps.dtic.mil/sti/pdfs/ADA143890.pdf"),
     Src("Bedarf im Alltag", "Grundumsatz mal PAL-Wert: 1,2 fast nur liegen, 1,4 sitzen, 1,6 sitzen und gehen, 1,8 stehen und gehen, 2,2 schwere Arbeit. Sport zählt die App extra, damit nichts doppelt zählt.", "Deutsche Gesellschaft für Ernährung, Referenzwerte Energie", "https://www.dge.de/gesunde-ernaehrung/faq/energiezufuhr/"),
     Src("Sport", "(MET − 1) × kg × Stunden. Der abgezogene Teil ist der Ruheverbrauch, der schon im Bedarf steckt. Die MET-Werte gelten für 19 bis 59 Jahre und sind Durchschnittswerte.", "2024 Adult Compendium of Physical Activities, Herrmann u. a., J Sport Health Sci 2024", "https://pacompendium.com/"),
+    Src("Aktive Minuten", "Empfohlen sind 150 bis 300 Minuten mäßige oder 75 bis 150 Minuten anstrengende Ausdauer pro Woche, dazu Krafttraining an mindestens zwei Tagen. Mäßig heißt 3 bis unter 6 MET, ab 6 MET zählt die App doppelt.", "WHO guidelines on physical activity and sedentary behaviour, 2020", "https://www.who.int/publications/i/item/9789240015128"),
     Src("Eiweiß", "0,8 g pro kg, ab 65 Jahren 1,0 g. Bei Übergewicht zählt das Gewicht, das einem BMI von 22 entspricht. Für Training ab 5 Stunden pro Woche 1,2 bis 2,0 g.", "Deutsche Gesellschaft für Ernährung, FAQ Protein 2021 und Positionspapier Proteinzufuhr im Sport 2020", "https://www.dge.de/fileadmin/dok/gesunde-ernaehrung/faq/DGE-FAQ-Protein-2021.pdf"),
     Src("Abnehmen", "500 kcal unter dem Bedarf. Die Leitlinie nennt 500 bis 600 kcal oder ein persönlich festgelegtes Defizit. Nie unter dem Grundumsatz: Das ist eine Vorsichtsgrenze der App, kein Studienwert.", "S3-Leitlinie Adipositas, AWMF 050-001, 2024", "https://register.awmf.org/de/leitlinien/detail/050-001"),
     Src("Prüfung der Nährwerte", "Brennwert = 4 × Eiweiß + 4 × Kohlenhydrate + 9 × Fett + 2 × Ballaststoffe. Weicht die Packung stark ab, zeigt die App einen Hinweis.", "EU-Verordnung 1169/2011, Anhang XIV", "https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32011R1169"),
@@ -145,7 +156,6 @@ private val sources = listOf(
 private val data = listOf(
     Src("Gescannte Produkte", "Daten unter der Open Database License, Bilder unter CC BY-SA. Freiwillige pflegen die Angaben, Fehler sind möglich.", "Open Food Facts", "https://world.openfoodfacts.org"),
     Src("Allgemeine Lebensmittel", "7.140 Lebensmittel und Gerichte. Bilder gibt es dort nicht, die App zeigt Symbole.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
-    Src("Schrift", "Barlow von Jeremy Tribby, SIL Open Font License.", "The Barlow Project Authors", "https://github.com/jpt/barlow"),
 )
 
 @Composable
@@ -155,8 +165,63 @@ fun ScienceScreen(back: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Txt("Alle Werte sind Schätzungen für gesunde Erwachsene. Der tatsächliche Grundumsatz weicht bei etwa jedem vierten Menschen um mehr als 10 % ab. In Schwangerschaft und Stillzeit und bei Krankheiten gelten andere Werte, frag dann bitte deine Ärztin oder deinen Arzt.", T.body, C.Body)
             sources.forEach { Source(it) }
+        }
+    }
+}
+
+const val COPYRIGHT = "© 2026 Koslowsky"
+
+private const val APACHE = "licenses/apache-2.0.txt"
+private const val OFL = "licenses/ofl-barlow.txt"
+
+/** Name, Rechteinhaber, Lizenz und ihr mitgelieferter Text. */
+private data class Part(val name: String, val owner: String, val license: String, val file: String? = null, val url: String? = null)
+
+private val parts = listOf(
+    Part("AndroidX: Jetpack Compose, Room, WorkManager, CameraX, Navigation, Lifecycle", "The Android Open Source Project", "Apache License 2.0", APACHE),
+    Part("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains s.r.o. und Mitwirkende", "Apache License 2.0", APACHE),
+    Part("Guava ListenableFuture", "The Guava Authors", "Apache License 2.0", APACHE),
+    Part("ML Kit Barcode Scanning", "Google. Die Erkennung läuft nur auf dem Gerät.", "ML Kit Terms of Service", url = "https://developers.google.com/ml-kit/terms"),
+    Part("Barlow", "The Barlow Project Authors", "SIL Open Font License 1.1", OFL),
+)
+
+@Composable
+fun LicensesScreen(back: () -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf<Part?>(null) }
+    Column(Modifier.fillMaxSize()) {
+        TopLine("Lizenzen", back)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            LabelCard {
+                Txt("Tealspoon", T.mid, C.Ink)
+                Txt("$COPYRIGHT\nVersion ${BuildConfig.VERSION_NAME}", T.body, C.Ink)
+            }
             Heading("Daten", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
             data.forEach { Source(it) }
+            Heading("Software und Schrift", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+            Column {
+                Rule()
+                parts.forEach { p ->
+                    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Lizenz öffnen") {
+                        if (p.file != null) open = p else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, p.url!!.toUri())) }
+                    }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Txt(p.name, T.strong)
+                        Txt(p.owner, T.small, C.Soft)
+                        Txt(p.license, T.small, C.Teal)
+                    }
+                    Rule()
+                }
+            }
+        }
+    }
+    open?.let { p ->
+        val text = remember(p) { context.assets.open(p.file!!).bufferedReader().use { it.readText() } }
+        Sheet({ open = null }) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Heading(p.license, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+                Txt(p.name, T.body, C.Body)
+                Txt(text, T.small, C.Soft)
+            }
         }
     }
 }

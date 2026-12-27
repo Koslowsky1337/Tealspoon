@@ -42,6 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { id: neu, name: Einrichtung und Planung, features: einrichtung woche planen lizenzen }
           - { id: koerper, name: Bedarf und Gewicht, features: bedarf gewicht }
           - { id: vorrat, name: Scannen und Vorrat, features: scannen ohne_barcode pruefung }
           - { id: alltag, name: "Tagebuch, Rezepte, Sport", features: tagebuch rezepte sport sport_nein_spaeter }

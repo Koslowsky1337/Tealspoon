@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.room.withTransaction
+import app.tealspoon.core.Aisle
 import app.tealspoon.core.Nutrition
 import java.io.File
 import kotlin.math.max
@@ -55,7 +56,7 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
             Product(
                 source = Source.OFF, barcode = p.barcode, name = p.name, brand = p.brand, packaging = p.packaging,
                 unit = p.unit, nutrition = n, servingSize = p.servingSize, imageUrl = p.imageUrl,
-                baseline = json.encodeToString(n), checkedAt = now, createdAt = now,
+                baseline = json.encodeToString(n), checkedAt = now, createdAt = now, aisle = (p.aisle ?: Aisle.OTHER).name,
             ),
         )
         return id
@@ -117,7 +118,7 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
             p.copy(
                 edited = true, createdAt = now,
                 source = if (draft != null) Source.OFF else Source.OWN,
-                imageUrl = draft?.imageUrl, servingSize = draft?.servingSize,
+                imageUrl = draft?.imageUrl, servingSize = draft?.servingSize, aisle = (draft?.aisle ?: Aisle.OTHER).name,
                 checkedAt = if (draft != null) now else 0,
             ),
         )
@@ -156,10 +157,11 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
                             pending = if (differs) json.encodeToString(now!!) else p.pending,
                             baseline = p.baseline ?: now?.let { json.encodeToString(it) },
                             imageUrl = p.imageUrl ?: r.product.imageUrl,
+                            aisle = r.product.aisle?.name ?: p.aisle ?: Aisle.OTHER.name,
                         ),
                     )
                 }
-                OffResult.NotFound -> dao.product(old.id)?.let { dao.update(it.copy(checkedAt = System.currentTimeMillis())) }
+                OffResult.NotFound -> dao.product(old.id)?.let { dao.update(it.copy(checkedAt = System.currentTimeMillis(), aisle = it.aisle ?: Aisle.OTHER.name)) }
                 OffResult.Offline, OffResult.Busy -> failed++
             }
         }
@@ -180,7 +182,7 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
         count(Counter.REVIEWED)
     }
 
-    suspend fun count(name: String) = dao.upsert(Counter(name, (dao.counter(name) ?: 0) + 1))
+    suspend fun count(name: String, by: Int = 1) = dao.upsert(Counter(name, (dao.counter(name) ?: 0) + by))
 
     // ---------- Rezepte ----------
 

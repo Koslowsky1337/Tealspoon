@@ -12,6 +12,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,7 +23,7 @@ interface AppDao {
     @Query("SELECT * FROM product WHERE id = :id") suspend fun product(id: Long): Product?
     @Query("SELECT * FROM product WHERE barcode = :code") suspend fun productByBarcode(code: String): Product?
     @Query("SELECT * FROM product WHERE blsCode = :code LIMIT 1") suspend fun productByBls(code: String): Product?
-    @Query("SELECT * FROM product WHERE source = 'OFF' AND barcode IS NOT NULL AND archived = 0 AND checkedAt < :before ORDER BY checkedAt LIMIT :limit")
+    @Query("SELECT * FROM product WHERE source = 'OFF' AND barcode IS NOT NULL AND archived = 0 AND (checkedAt < :before OR aisle IS NULL) ORDER BY checkedAt LIMIT :limit")
     suspend fun dueForCheck(before: Long, limit: Int): List<Product>
     @Insert suspend fun insert(p: Product): Long
     @Update suspend fun update(p: Product)
@@ -95,14 +97,26 @@ interface AppDao {
         Product::class, Recipe::class, RecipeItem::class, DiaryEntry::class, WeightEntry::class,
         SportDay::class, SportEntry::class, Profile::class, Unlocked::class, Counter::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 
     companion object {
-        fun open(context: Context): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, "tealspoon.db").build()
+        fun open(context: Context, name: String = "tealspoon.db"): AppDb =
+            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2).build()
+
+        /** Version 2: Essensplan, Abteilungen, Einrichtung und Nachfrage. Vorhandene Daten bleiben unverändert. */
+        val TO_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `diary` ADD COLUMN `planned` INTEGER NOT NULL DEFAULT 0")
+                listOf("satFat", "sugar", "fiber", "salt").forEach { db.execSQL("ALTER TABLE `diary` ADD COLUMN `$it` REAL") }
+                db.execSQL("ALTER TABLE `product` ADD COLUMN `aisle` TEXT")
+                db.execSQL("ALTER TABLE `profile` ADD COLUMN `setupDone` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `profile` ADD COLUMN `confirmedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `profile` ADD COLUMN `checkWeeks` INTEGER NOT NULL DEFAULT 3")
+            }
+        }
     }
 }

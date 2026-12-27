@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import app.tealspoon.core.Aisle
 import app.tealspoon.core.Goal
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Pal
@@ -42,7 +43,11 @@ data class Product(
     val createdAt: Long = 0,
     /** Gelöscht, aber noch in einem Rezept verwendet. */
     val archived: Boolean = false,
-)
+    /** Abteilung für die Einkaufsliste, Name aus [Aisle]. */
+    val aisle: String? = null,
+) {
+    val shelf: Aisle get() = Aisle.byName(aisle) ?: blsCode?.let { Aisle.ofBls(it, name) } ?: Aisle.OTHER
+}
 
 @Serializable
 @Entity(tableName = "recipe")
@@ -85,6 +90,12 @@ data class DiaryEntry(
     val fat: Double = 0.0,
     val carbs: Double = 0.0,
     val createdAt: Long = 0,
+    /** Geplant und noch nicht als gegessen abgehakt. Zählt bis dahin nirgends mit. */
+    val planned: Boolean = false,
+    val satFat: Double? = null,
+    val sugar: Double? = null,
+    val fiber: Double? = null,
+    val salt: Double? = null,
 )
 
 @Serializable
@@ -127,6 +138,11 @@ data class Profile(
     val targetKg: Double? = null,
     val proteinFactor: Double? = null,
     val addSport: Boolean = true,
+    /** Die Einrichtung beim ersten Start ist abgeschlossen oder übersprungen. */
+    val setupDone: Boolean = false,
+    /** Tag, an dem die Angaben zuletzt bestätigt wurden, und Abstand bis zur nächsten Nachfrage. */
+    val confirmedAt: Long = 0,
+    val checkWeeks: Int = 3,
 )
 
 @Serializable
@@ -140,5 +156,9 @@ data class Counter(@PrimaryKey val name: String, val value: Int) {
     companion object {
         const val REVIEWED = "reviewed"
         const val BACKUPS = "backups"
+        const val PLANNED = "planned"
+        const val PLANNED_EATEN = "plannedEaten"
+        const val LISTS = "lists"
+        const val CONFIRMED = "confirmed"
     }
 }

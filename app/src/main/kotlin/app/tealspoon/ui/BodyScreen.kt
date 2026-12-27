@@ -165,7 +165,7 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
     }
 }
 
-private fun goalText(plan: EnergyPlan): String = when {
+fun goalText(plan: EnergyPlan): String = when {
     plan.raisedToResting -> "Das Defizit würde dich unter deinen Grundumsatz bringen. Das Tagesziel bleibt deshalb beim Grundumsatz."
     plan.goal == Goal.LOSE -> "500 kcal weniger als dein Bedarf, wie es die ärztliche Leitlinie zum Abnehmen empfiehlt."
     plan.goal == Goal.LOSE_SLOW -> "300 kcal weniger als dein Bedarf."
@@ -174,7 +174,7 @@ private fun goalText(plan: EnergyPlan): String = when {
 }
 
 @Composable
-private fun PlanLabel(plan: EnergyPlan) = LabelCard {
+fun PlanLabel(plan: EnergyPlan) = LabelCard {
     if (plan.adult) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
             Txt("Tagesziel", T.h2, C.Ink, Modifier.padding(bottom = 5.dp))
@@ -204,7 +204,7 @@ private fun LabelRow(l: String, v: String) {
 }
 
 @Composable
-private fun Choice(title: String, text: String, on: Boolean, onClick: () -> Unit) {
+fun Choice(title: String, text: String, on: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(Corner).clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) { Txt(title, T.strong, if (on) C.Teal else C.Text); Txt(text, T.small, C.Soft) }
         if (on) Icon(I.Check, "Ausgewählt", tint = C.Teal, modifier = Modifier.size(24.dp))
@@ -213,7 +213,7 @@ private fun Choice(title: String, text: String, on: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun NumberSheet(title: String, unit: String, start: Double?, range: ClosedFloatingPointRange<Double>, hint: String, onClose: () -> Unit, onSave: (Double) -> Unit) = Sheet(onClose) {
+fun NumberSheet(title: String, unit: String, start: Double?, range: ClosedFloatingPointRange<Double>, hint: String, onClose: () -> Unit, onSave: (Double) -> Unit) = Sheet(onClose) {
     var text by remember { mutableStateOf(plain(start)) }
     val v = parseNumber(text)
     Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
@@ -226,6 +226,13 @@ private fun NumberSheet(title: String, unit: String, start: Double?, range: Clos
 
 @Composable
 private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit) = Sheet(onClose) {
+    Heading("Geburtsdatum", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Gap(12.dp)
+    BirthForm(start, "Speichern", onSave)
+}
+
+@Composable
+fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
     val old = start?.let { LocalDate.ofEpochDay(it) }
     var d by remember { mutableStateOf(old?.dayOfMonth?.toString() ?: "") }
     var m by remember { mutableStateOf(old?.monthValue?.toString() ?: "") }
@@ -233,8 +240,6 @@ private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit
     fun digits(v: String, max: Int) = v.filter { it.isDigit() }.take(max)
     val date = runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
         ?.takeIf { it.year >= 1905 && it.toEpochDay() <= today() }
-    Heading("Geburtsdatum", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
-    Gap(12.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Field("Tag", d, { d = digits(it, 2) }, rememberAutoFocus().weight(1f), number = true)
         Field("Monat", m, { m = digits(it, 2) }, Modifier.weight(1f), number = true)
@@ -242,12 +247,21 @@ private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit
     }
     if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
     Gap(14.dp)
-    MainButton("Speichern", { onSave(date!!.toEpochDay()) }, Modifier.fillMaxWidth(), enabled = date != null)
+    MainButton(confirm, { onSave(date!!.toEpochDay()) }, Modifier.fillMaxWidth(), enabled = date != null)
+}
+
+@Composable
+private fun FatSheet(body: BodyState, onClose: () -> Unit, onSave: (Double?) -> Unit) = Sheet(onClose) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading("Körperfettanteil", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+        FatForm(body, "Speichern", onSave)
+        if (body.profile.bodyFat != null) LineButton("Angabe entfernen", { onSave(null) }, Modifier.fillMaxWidth(), color = C.Outline)
+    }
 }
 
 /** Körperfett direkt eingeben oder aus Umfängen schätzen. */
 @Composable
-private fun FatSheet(body: BodyState, onClose: () -> Unit, onSave: (Double?) -> Unit) = Sheet(onClose) {
+fun FatForm(body: BodyState, confirm: String, onSave: (Double?) -> Unit) {
     val p = body.profile
     var mode by remember { mutableIntStateOf(0) }
     var direct by remember { mutableStateOf(plain(p.bodyFat)) }
@@ -261,8 +275,7 @@ private fun FatSheet(body: BodyState, onClose: () -> Unit, onSave: (Double?) -> 
         val w = parseNumber(waist)
         if (sex == null || h == null || n == null || w == null) null else Science.bodyFatFromCircumference(sex, h, n, w, parseNumber(hip))
     }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading("Körperfettanteil", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Segments(listOf("Ich kenne ihn", "Mit Maßband"), mode, { mode = it })
         if (mode == 0) {
             Field("Körperfett", direct, { direct = it }, Modifier.fillMaxWidth(), number = true, suffix = "%", last = true, hint = "Zum Beispiel aus einer Messung beim Arzt oder im Studio. Körperfettwaagen sind ungenau.")
@@ -278,8 +291,7 @@ private fun FatSheet(body: BodyState, onClose: () -> Unit, onSave: (Double?) -> 
                 Txt("Schätzung nach Hodgdon und Beckett, typische Abweichung 3 bis 4 Prozentpunkte.", T.small, C.InkSoft)
             }
         }
-        MainButton("Speichern", { onSave(value) }, Modifier.fillMaxWidth(), enabled = value != null)
-        if (p.bodyFat != null) LineButton("Angabe entfernen", { onSave(null) }, Modifier.fillMaxWidth(), color = C.Outline)
+        MainButton(confirm, { onSave(value) }, Modifier.fillMaxWidth(), enabled = value != null)
     }
 }
 
@@ -414,18 +426,7 @@ private fun SportTab(vm: MainVm, body: BodyState) {
         GapW(6.dp)
         RoundButton(I.Next, "Nächster Monat", { monthStart = first.plusMonths(1).toEpochDay() }, enabled = month < YearMonth.now())
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row { listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Txt(it, T.small, C.Soft, Modifier.weight(1f), TextAlign.Center) } }
-        val lead = first.dayOfWeek.value - 1
-        val cells = lead + month.lengthOfMonth()
-        for (week in 0 until (cells + 6) / 7) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (d in 0 until 7) {
-                val n = week * 7 + d - lead + 1
-                if (n in 1..month.lengthOfMonth()) DayCell(n, monthStart + n - 1, body, monthStart + n - 1 == day, Modifier.weight(1f)) { day = it }
-                else Box(Modifier.weight(1f).aspectRatio(1f))
-            }
-        }
-    }
+    MonthGrid(monthStart) { d, number, modifier -> DayCell(number, d, body, d == day, modifier) { day = it } }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         listOf("Sport" to C.Teal, "Kein Sport" to C.Outline, "Später" to C.Warn).forEach { (l, c) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Dot(c); Txt(l, T.small, C.Soft) }

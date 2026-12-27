@@ -38,6 +38,7 @@ object C {
     val LabelTint = Color(0xFFBFE3D7)
     val LabelLine = Color(0xFFA9CFC4)
     val LabelEmpty = Color(0xFFB4DCCF)
+    val Planned = Color(0xFF6FAA9C)
     val Ink = Color(0xFF06302F)
     val InkSoft = Color(0xFF2F5A57)
 }

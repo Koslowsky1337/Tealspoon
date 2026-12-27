@@ -45,11 +45,16 @@ data class Portion(val amount: Double, val nutrition: Nutrition) {
     val protein get() = amount / 100.0 * nutrition.protein
     val fat get() = amount / 100.0 * (nutrition.fat ?: 0.0)
     val carbs get() = amount / 100.0 * (nutrition.carbs ?: 0.0)
+    fun of(value: Double?): Double? = value?.let { amount / 100.0 * it }
 }
 
-data class Totals(val kcal: Double = 0.0, val protein: Double = 0.0, val fat: Double = 0.0, val carbs: Double = 0.0, val weight: Double = 0.0) {
-    operator fun div(n: Double) = Totals(kcal / n, protein / n, fat / n, carbs / n, weight / n)
-    operator fun times(f: Double) = Totals(kcal * f, protein * f, fat * f, carbs * f, weight * f)
+/** Die letzten vier Werte fehlen auf manchen Packungen. null heißt: von keiner Zutat bekannt. */
+data class Totals(
+    val kcal: Double = 0.0, val protein: Double = 0.0, val fat: Double = 0.0, val carbs: Double = 0.0, val weight: Double = 0.0,
+    val satFat: Double? = null, val sugar: Double? = null, val fiber: Double? = null, val salt: Double? = null,
+) {
+    operator fun div(n: Double) = times(1.0 / n)
+    operator fun times(f: Double) = Totals(kcal * f, protein * f, fat * f, carbs * f, weight * f, satFat?.times(f), sugar?.times(f), fiber?.times(f), salt?.times(f))
 }
 
 object RecipeMath {
@@ -59,7 +64,11 @@ object RecipeMath {
         fat = items.sumOf { it.fat },
         carbs = items.sumOf { it.carbs },
         weight = items.sumOf { it.amount },
+        satFat = sum(items) { it.satFat }, sugar = sum(items) { it.sugar }, fiber = sum(items) { it.fiber }, salt = sum(items) { it.salt },
     )
+
+    private fun sum(items: List<Portion>, pick: (Nutrition) -> Double?): Double? =
+        items.mapNotNull { it.of(pick(it.nutrition)) }.takeIf { it.isNotEmpty() }?.sum()
 
     fun perPortion(items: List<Portion>, portions: Int): Totals = total(items) / portions.coerceAtLeast(1).toDouble()
 

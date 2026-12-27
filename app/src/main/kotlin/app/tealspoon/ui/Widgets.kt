@@ -61,6 +61,7 @@ import app.tealspoon.core.Nutrition
 import app.tealspoon.data.FoodGroup
 import app.tealspoon.data.Product
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -283,6 +284,23 @@ fun Empty(title: String, text: String, modifier: Modifier = Modifier, action: @C
 fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, track: Color = C.Raised, height: Dp = 10.dp) {
     Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(2.dp)).background(track)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(color))
+    }
+}
+
+/** Ein Monat als Raster von Montag bis Sonntag. first ist der erste Tag des Monats. */
+@Composable
+fun MonthGrid(first: Long, cell: @Composable RowScope.(day: Long, number: Int, modifier: Modifier) -> Unit) {
+    val start = LocalDate.ofEpochDay(first)
+    val lead = start.dayOfWeek.value - 1
+    val length = start.lengthOfMonth()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row { WEEKDAYS.forEach { Txt(it, T.small, C.Soft, Modifier.weight(1f), TextAlign.Center) } }
+        for (week in 0 until (lead + length + 6) / 7) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (d in 0 until 7) {
+                val n = week * 7 + d - lead + 1
+                if (n in 1..length) cell(first + n - 1, n, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
