@@ -43,7 +43,7 @@ jobs:
           LIVE_API: "1"
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest assembleDebug --console=plain 2>&1 | tee build-output.txt
+          ./gradlew testDebugUnitTest assembleDebug compileReleaseKotlin --console=plain 2>&1 | tee build-output.txt
 
       - name: Fehler zusammenfassen
         if: failure()

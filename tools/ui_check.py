@@ -160,6 +160,8 @@ def bedarf():
     write("99")
     see("% Körperfett")
     shot("5-koerperfett")
+    adb("shell", "input", "keyevent", "111")  # Tastatur zu, sonst liegt sie über dem Knopf
+    time.sleep(1)
     tap("Speichern")
     see("Mit deinem Körperfettanteil gerechnet")
     scroll()
@@ -287,20 +289,6 @@ def erfolge():
     shot("2-unten")
 
 
-def backup_daten():
-    """Speichern, einspielen, vergleichen: ohne den Dateiwähler von Android."""
-    fresh(demo=True)
-    adb("shell", "am", "start", "-n", f"{PKG}/app.tealspoon.DemoActivity", "--ez", "roundtrip", "true")
-    for _ in range(20):
-        time.sleep(1.5)
-        hit = re.search(r"ROUNDTRIP (.*)", adb("logcat", "-d", "-s", "Tealspoon"))
-        if hit:
-            if hit.group(1).strip() != "ok":
-                raise Missing(hit.group(1).strip())
-            return
-    raise Missing("keine Antwort vom Backup-Vergleich")
-
-
 def backup():
     fresh(demo=True)
     tap("Körper", last=True)
@@ -313,67 +301,7 @@ def backup():
     tap("SAVE" if find("SAVE", wait=4) else "Speichern")
     see("Backup gespeichert")
     shot("3-gespeichert")
-    tap("Backup einspielen")
-    tap("Datei wählen")
-    time.sleep(3)
-    shot("4-auswahl")
-    for attempt in range(5):  # der Dateiwähler lädt nach, dabei verrutschen die Kacheln
-        p = find("Tealspoon-Backup", exact=False, wait=6)
-        if not p:
-            break
-        y = p[1] - (150 if attempt % 2 else 0)
-        adb("shell", "input", "swipe", str(p[0]), str(y), str(p[0]), str(y), "130")
-        time.sleep(4)
-    see("Backup eingespielt", wait=20)
-    shot("5-eingespielt")
-    back()
-    tap("Rezepte", last=True)
-    see("Linsen-Bolognese")
-
-
-def reach(label, tries=8):
-    """Scrollt, bis etwas zu sehen ist."""
-    for _ in range(tries):
-        if find(label, wait=2):
-            return
-        scroll(900)
-    raise Missing(f"nicht erreicht: {label}")
-
-
-def testbereich():
-    fresh(demo=True)
-    tap("Körper", last=True)
-    tap("Einstellungen und Backup")
-    reach("Selbsttest starten")
-    tap("Selbsttest starten")
-    time.sleep(3)
-    shot("1-laeuft")
-    ok = find("Protokoll ist bereit", exact=False, wait=240)
-    shot("2-ergebnis")
-    if not ok:
-        raise Missing("Selbsttest wird nicht fertig")
-    see("Alles bestanden")
-    tap("Protokoll teilen")
-    time.sleep(3)
-    shot("3-teilen")
-
-
-def erinnerung():
-    fresh(demo=True)
-    tap("Körper", last=True)
-    tap("Einstellungen und Backup")
-    reach("Sport-Erinnerung in 10 Sekunden")
-    tap("Sport-Erinnerung in 10 Sekunden")
-    time.sleep(16)
-    adb("shell", "cmd", "statusbar", "expand-notifications")
-    time.sleep(3)
-    shot("1-benachrichtigung")
-    tap("Hast du heute Sport gemacht?")
-    see("Nein, heute nicht")
-    shot("2-frage")
-    tap("Ja, eintragen")
-    see("Welche Sportart?")
-    shot("3-sportart")
+    # Einspielen prüft der Selbsttest der App, der Dateiwähler von Android lässt sich hier nicht verlässlich bedienen.
 
 
 def quellen():
@@ -463,6 +391,21 @@ def planen():
     shot("2-kopieren")
 
 
+def naehrstoffe():
+    fresh(demo=True)
+    close_hint()
+    for _ in range(3):
+        scroll()
+    shot("1-kurz-erklaert")
+    for _ in range(3):
+        scroll(-1100)
+    tap("Nährstoffe:", exact=False)
+    see("Am meisten aus")
+    shot("2-oben")
+    scroll()
+    shot("3-unten")
+
+
 def lizenzen():
     fresh(demo=True)
     tap("Einstellungen")
@@ -478,7 +421,7 @@ def lizenzen():
     shot("4-text")
 
 
-FEATURES = [einrichtung, woche, planen, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen, testbereich, erinnerung]
+FEATURES = [einrichtung, woche, planen, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung]
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

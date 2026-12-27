@@ -15,12 +15,12 @@ object FoodIcons {
     private val vegetable = r("tomato", "tomate") + r("cucumber", "gurke", "zucchini", "cornichon") + r("roasted-sweet-potato", "süßkartoffel", "batate") + r("carrot", "karotte", "möhre", "mohrrübe", "pastinake", "petersilienwurzel", "schwarzwurzel", "rübe", "rote bete", "rettich", "radieschen") +
         r("bell-pepper", "paprika") + r("hot-pepper", "chili", "peperoni") + r("broccoli", "brokkoli", "broccoli", "blumenkohl", "romanesco") + r("eggplant", "aubergine") + r("ear-of-corn", "mais") +
         r("garlic", "knoblauch") + r("onion", "zwiebel", "schalotte", "röstzwiebel") + r("carrot", "meerrettich") + r("jack-o-lantern", "kürbis") + r("olive", "olive") + r("avocado", "avocado") +
-        r("pea-pod", "erbse", "zuckerschote") + r("beans", "bohne", "linse", "linsen", "kichererbse") + r("mushroom", "champignon", "pilz", "pfifferling", "austernseitling", "shiitake", "morchel", "trüffel") +
+        r("beans", "kichererbse") + r("pea-pod", "erbse", "zuckerschote") + r("beans", "bohne", "linse", "linsen", "kichererbse") + r("mushroom", "champignon", "pilz", "pfifferling", "austernseitling", "shiitake", "morchel", "trüffel") +
         r("leafy-green", "salat", "spinat", "mangold", "kohl", "wirsing", "rucola", "chicor", "endivie", "sprosse", "keimling", "lauch", "porree", "sellerie", "fenchel", "artischocke", "spargel", "rhabarber", "blatt", "pak choi", "kresse", "gemüse") +
         r("herb", "ingwer", "petersilie", "schnittlauch", "basilikum", "dill", "kräuter", "minze", "algen", "alge")
 
     private val nuts = r("peanuts", "erdnuss", "erdnüsse") + r("coconut", "kokos") + r("sunflower", "sonnenblumenkern") + r("jack-o-lantern", "kürbiskern") + r("glass-of-milk", "drink") + r("olive", "olive") +
-        r("pea-pod", "erbse") + r("cheese-wedge", "käsealternative") + r("hot-dog", "wurst", "würstchen") + r("beans", "bohne", "linse", "soja", "kichererbse", "lupine") +
+        r("beans", "kichererbse") + r("pea-pod", "erbse") + r("cheese-wedge", "käsealternative") + r("hot-dog", "wurst", "würstchen") + r("beans", "bohne", "linse", "soja", "kichererbse", "lupine") +
         r("chestnut", "nuss", "nüsse", "mandel", "kastanie", "marone", "kern", "pistazie", "studentenfutter")
 
     private val dairy = r("bowl-with-spoon", "joghurt", "quark", "skyr", "dickmilch", "kefir") + r("ice-cream", "speiseeis", "eiscreme", "softeis") + r("cheese-wedge", "käse", "gouda", "emmentaler", "camembert", "brie", "feta", "mozzarella", "parmesan", "tilsiter", "edamer", "romadur", "ricotta", "mascarpone") +
@@ -75,11 +75,11 @@ object FoodIcons {
     )
 
     /** Für Produkte ohne Gruppe, zum Beispiel selbst angelegte: nur eindeutige Wörter, kein Auffangwert. */
-    private val anything = (dish.filter { it.second != "honey-pot" } + dairy + drink + sweet + cake + bread + grain + nuts + eggPasta + potato + fat + spice).filter { it.first.length > 3 }
+    private val anything = (r("chocolate-bar", "riegel", "schoko", "nutella", "nuss-nougat") + r("beverage-box", "saft", "nektar", "schorle") + r("bowl-with-spoon", "müsli", "flakes") + r("cookie", "keks") + r("bread", "brot") + r("peanuts", "erdnuss") + r("beans", "hummus") + r("tomato", "ketchup") + r("potato", "chips") + r("sheaf-of-rice", "mehl") + r("candy", "gummi", "haribo") + dish.filter { it.second != "honey-pot" } + dairy + drink + sweet + cake + bread + grain + nuts + eggPasta + potato + fat + spice).filter { it.first.length > 3 }
 
     /** Name des Bildchens oder null. Zuerst zählt, was vor "mit", "in" oder der Klammer steht. */
     fun of(name: String, blsCode: String?): String? {
-        val text = name.lowercase().replace("gebraten", "") + " "
+        val text = name.lowercase().replace("gebraten", "").replace("haselnuss", "nuss") + " "
         val rules = blsCode?.firstOrNull()?.let(byGroup::get) ?: anything
         val main = text.split(" mit ", " in ", " aus ", "(", ",").first() + " "
         return rules.firstOrNull { it.first.isNotEmpty() && it.first in main }?.second ?: rules.firstOrNull { it.first in text }?.second

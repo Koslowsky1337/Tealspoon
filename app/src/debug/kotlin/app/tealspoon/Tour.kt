@@ -275,7 +275,7 @@ object Tour {
         }
         step("Einstellungen, Lizenzen, Quellen") {
             r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Koslowsky"); r.tap("MIT License"); r.see("Permission is hereby granted")
-            r.back(); r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe mit deinen Werten")
+            r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe mit deinen Werten")
         }
         step("Backup-Datei schreiben und lesen") {
             val file = File(a.cacheDir, "selbsttest.zip")
