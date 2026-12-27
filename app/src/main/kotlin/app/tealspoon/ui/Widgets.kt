@@ -1,0 +1,281 @@
+package app.tealspoon.ui
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.tealspoon.core.Nutrition
+import app.tealspoon.data.FoodGroup
+import app.tealspoon.data.Product
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun Txt(
+    text: String, style: TextStyle = T.body, color: Color = C.Text, modifier: Modifier = Modifier,
+    align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE,
+) = Text(text, modifier = modifier, style = style, color = color, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+@Composable
+fun Heading(text: String, style: TextStyle = T.h2, color: Color = C.Text, modifier: Modifier = Modifier) =
+    Txt(text, style, color, modifier.semantics { heading() })
+
+@Composable
+fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, bg: Color = C.Surface, fg: Color = C.Text, enabled: Boolean = true) {
+    Box(
+        modifier.size(46.dp).clip(CircleShape).background(bg).clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = label, tint = if (enabled) fg else fg.copy(alpha = .35f), modifier = Modifier.size(22.dp)) }
+}
+
+/** Kopfzeile einer Unterseite mit Zurück-Knopf. */
+@Composable
+fun TopLine(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onBack != null) RoundButton(I.Back, "Zurück", onBack)
+        Heading(title, T.h1, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp))
+        actions()
+    }
+}
+
+@Composable
+fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, bg: Color = C.Teal, fg: Color = C.Ink) {
+    Box(
+        modifier.heightIn(min = 50.dp).clip(Corner).background(if (enabled) bg else bg.copy(alpha = .35f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, T.button, fg, align = TextAlign.Center) }
+}
+
+@Composable
+fun LineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.Teal, enabled: Boolean = true) {
+    Box(
+        modifier.heightIn(min = 50.dp).clip(Corner).border(1.5.dp, if (enabled) color else color.copy(alpha = .35f), Corner)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, T.button, if (enabled) color else color.copy(alpha = .35f), align = TextAlign.Center) }
+}
+
+/** Das helle Etikett: das wiederkehrende Element der App. */
+@Composable
+fun LabelCard(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(Corner).background(C.Label).padding(padding), content = content)
+
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(Corner).background(C.Surface).padding(16.dp), content = content)
+
+@Composable
+fun Rule(color: Color = C.Line) = Box(Modifier.fillMaxWidth().height(1.dp).background(color))
+
+@Composable
+fun Chip(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, fg: Color = C.Text, enabled: Boolean = true) {
+    val alpha = if (enabled) 1f else .35f
+    Box(
+        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) C.Teal else C.Raised.copy(alpha = if (enabled) 1f else .5f))
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick).semantics { selected = on }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, T.button.copy(fontSize = T.small.fontSize), (if (on) C.Ink else fg).copy(alpha = alpha), align = TextAlign.Center) }
+}
+
+/** Umschalter mit gleich breiten Feldern. */
+@Composable
+fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, light: Boolean = false) {
+    Row(modifier.fillMaxWidth().clip(Corner).background(if (light) C.LabelTint else C.Surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        labels.forEachIndexed { i, l ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (!on) Color.Transparent else if (light) C.Ink else C.Active)
+                    .clickable(role = Role.Tab) { onSelect(i) }.semantics { this.selected = on }.padding(4.dp),
+                contentAlignment = Alignment.Center,
+            ) { Txt(l, T.button.copy(fontSize = T.small.fontSize), if (light) (if (on) C.Label else C.Ink) else if (on) C.Text else C.Soft, align = TextAlign.Center) }
+        }
+    }
+}
+
+@Composable
+fun Field(
+    label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
+    number: Boolean = false, suffix: String? = null, error: String? = null, hint: String? = null,
+    bg: Color = C.Surface, last: Boolean = false, onDone: (() -> Unit)? = null,
+) {
+    TextField(
+        value = value,
+        onValueChange = { v -> if (!number) onChange(v) else if (v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' }) onChange(v) },
+        modifier = modifier.defaultMinSize(minWidth = 60.dp),
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        suffix = suffix?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = (error ?: hint)?.let { { Text(it) } },
+        singleLine = true,
+        shape = Corner,
+        textStyle = T.strong.copy(fontSize = T.h2.fontSize),
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (number) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
+            imeAction = if (last || onDone != null) ImeAction.Done else ImeAction.Next,
+        ),
+        keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = bg, unfocusedContainerColor = bg, errorContainerColor = bg,
+            focusedIndicatorColor = C.Teal, unfocusedIndicatorColor = Color.Transparent, errorIndicatorColor = C.Warn,
+            focusedLabelColor = C.Teal, unfocusedLabelColor = C.Soft, errorLabelColor = C.Warn,
+            focusedTextColor = C.Text, unfocusedTextColor = C.Text, errorTextColor = C.Text,
+            focusedSuffixColor = C.Soft, unfocusedSuffixColor = C.Soft, cursorColor = C.Teal, errorCursorColor = C.Teal,
+            focusedSupportingTextColor = C.Soft, unfocusedSupportingTextColor = C.Soft, errorSupportingTextColor = C.Warn,
+        ),
+    )
+}
+
+@Composable
+fun SearchBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    TextField(
+        value, onChange, modifier.fillMaxWidth(),
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(I.Search, null, tint = C.Soft) },
+        trailingIcon = if (value.isEmpty()) null else {
+            { Icon(I.Close, "Suche leeren", tint = C.Soft, modifier = Modifier.clip(CircleShape).clickable { onChange("") }.padding(10.dp)) }
+        },
+        singleLine = true, shape = Corner,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = C.Surface, unfocusedContainerColor = C.Surface,
+            focusedIndicatorColor = C.Teal, unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = C.Text, unfocusedTextColor = C.Text, focusedPlaceholderColor = C.Soft, unfocusedPlaceholderColor = C.Soft, cursorColor = C.Teal,
+        ),
+    )
+}
+
+/** Zähler mit Minus und Plus. */
+@Composable
+fun Stepper(text: String, onLess: () -> Unit, onMore: () -> Unit, less: String, more: String, bg: Color = C.Surface, width: Dp = 48.dp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(I.Minus, less, onLess, bg = bg)
+        Txt(text, T.mid, modifier = Modifier.widthIn(min = width).padding(horizontal = 6.dp), align = TextAlign.Center)
+        RoundButton(I.Plus, more, onMore, bg = bg)
+    }
+}
+
+/** Bild eines Produkts, sonst das Symbol seiner Lebensmittelgruppe. */
+@Composable
+fun Thumb(p: Product, dir: File, size: Dp = 44.dp) = Picture(p.imageFile?.let { File(dir, it) }, FoodGroup.of(p.blsCode), size, p.name)
+
+@Composable
+fun Picture(file: File?, group: FoodGroup?, size: Dp, name: String, bg: Color = C.Raised) {
+    val bmp by produceState<ImageBitmap?>(null, file?.path) {
+        value = if (file == null) null else withContext(Dispatchers.IO) {
+            val o = BitmapFactory.Options().apply { inSampleSize = if (size > 100.dp) 1 else 4 }
+            runCatching { BitmapFactory.decodeFile(file.path, o)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Box(Modifier.size(size).clip(Corner).background(if (bmp != null) Color.White else bg), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b, contentDescription = "Bild von $name", modifier = Modifier.size(size), contentScale = ContentScale.Fit)
+        else Icon(group?.let(I::group) ?: I.Box, contentDescription = null, tint = C.Soft, modifier = Modifier.size(size * .58f))
+    }
+}
+
+/** Nährwerttabelle auf dem hellen Etikett. */
+@Composable
+fun NutritionTable(n: Nutrition, unit: String) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 5.dp)) {
+        Txt("Nährwerte", T.strong, C.Ink, Modifier.weight(1f))
+        Txt("pro 100 $unit", T.strong, C.Ink)
+    }
+    Nutrition.rows(n).filter { it.value != null }.forEach { r ->
+        val bold = r.label == "Brennwert" || r.label == "Eiweiß"
+        val st = if (bold) T.strong else T.body
+        Rule(C.LabelLine)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Txt(r.label, st, C.Ink, Modifier.weight(1f).padding(start = if (r.label.startsWith("davon")) 14.dp else 0.dp))
+            Txt("${fmt(r.value!!, r.digits)} ${r.unit}", st, C.Ink)
+        }
+    }
+}
+
+@Composable
+fun Hint(text: String, modifier: Modifier = Modifier, warn: Boolean = false, icon: ImageVector = if (warn) I.Warn else I.Info) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, tint = if (warn) C.Warn else C.Soft, modifier = Modifier.padding(top = 1.dp).size(20.dp))
+        Txt(text, T.body, C.Body, Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun Empty(title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    Column(modifier.fillMaxWidth().padding(vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Heading(title)
+        Txt(text, T.body, C.Body)
+        Spacer(Modifier.height(4.dp))
+        action()
+    }
+}
+
+@Composable
+fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, track: Color = C.Raised, height: Dp = 10.dp) {
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(2.dp)).background(track)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(color))
+    }
+}
+
+@Composable
+fun Chips(content: @Composable () -> Unit) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
+@Composable
+fun Gap(h: Dp) = Spacer(Modifier.height(h))
+
+@Composable
+fun GapW(w: Dp) = Spacer(Modifier.width(w))

@@ -1,0 +1,202 @@
+package app.tealspoon.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import app.tealspoon.MEALS
+import app.tealspoon.core.Science
+import app.tealspoon.core.Sport
+import app.tealspoon.core.Sports
+import app.tealspoon.core.Totals
+import app.tealspoon.data.SportEntry
+import app.tealspoon.data.searchKey
+import java.time.LocalTime
+
+private const val DAY = 86_400_000L
+
+@Composable
+fun Sheet(onClose: () -> Unit, content: @Composable () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = C.Ground, shape = Corner) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) { content() }
+    }
+}
+
+/** Welche Mahlzeit passt zur Uhrzeit? */
+fun mealNow(): Int = when (LocalTime.now().hour) {
+    in 4..10 -> 0
+    in 11..14 -> 1
+    in 17..22 -> 2
+    else -> 3
+}
+
+/** Menge und Mahlzeit wählen, mit sofort sichtbarem Ergebnis. */
+@Composable
+fun AmountSheet(
+    title: String, unit: String, start: Double, meal: Int?, quick: List<Pair<String, Double>>,
+    totals: (Double) -> Totals, confirm: String, onClose: () -> Unit,
+    modes: List<String>? = null, mode: Int = 0, onMode: (Int) -> Unit = {},
+    onDelete: (() -> Unit)? = null, onConfirm: (Double, Int) -> Unit,
+) {
+    var text by remember(mode) { mutableStateOf(plain(start)) }
+    var m by remember { mutableIntStateOf(meal ?: 0) }
+    val amount = parseNumber(text) ?: 0.0
+    val t = totals(amount)
+    Sheet(onClose) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+            if (modes != null) Segments(modes, mode, onMode)
+            Field("Menge", text, { text = it }, Modifier.fillMaxWidth(), number = true, suffix = unit, last = true)
+            if (quick.isNotEmpty()) Chips { quick.forEach { (l, v) -> Chip(l, amount == v, { text = plain(v) }) } }
+            if (meal != null) Chips { MEALS.forEachIndexed { i, l -> Chip(l, m == i, { m = i }) } }
+            Row(Modifier.fillMaxWidth().clip(Corner).background(C.Label).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Txt("${fmt(t.kcal)} kcal", T.mid, C.Ink)
+                Txt("${fmt(t.protein, 1)} g Eiweiß", T.mid, C.Ink)
+            }
+            MainButton(confirm, { onConfirm(amount, m) }, Modifier.fillMaxWidth(), enabled = amount > 0)
+            if (onDelete != null) LineButton("Eintrag löschen", onDelete, Modifier.fillMaxWidth(), color = C.Warn)
+        }
+    }
+}
+
+/** Einfache Rückfrage. */
+@Composable
+fun AskSheet(title: String, text: String, confirm: String, onClose: () -> Unit, onConfirm: () -> Unit) = Sheet(onClose) {
+    Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Gap(8.dp)
+    Txt(text, T.body, C.Body)
+    Gap(18.dp)
+    MainButton(confirm, onConfirm, Modifier.fillMaxWidth())
+    Gap(10.dp)
+    LineButton("Abbrechen", onClose, Modifier.fillMaxWidth(), color = C.Outline)
+}
+
+@Composable
+fun NameSheet(title: String, label: String, start: String, confirm: String, onClose: () -> Unit, onConfirm: (String) -> Unit) = Sheet(onClose) {
+    var name by remember { mutableStateOf(start) }
+    Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Gap(12.dp)
+    Field(label, name, { name = it.take(80) }, Modifier.fillMaxWidth(), last = true)
+    Gap(14.dp)
+    MainButton(confirm, { onConfirm(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
+}
+
+@Composable
+fun DateDialog(start: Long?, max: Long, typing: Boolean, onClose: () -> Unit, onPick: (Long) -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = start?.times(DAY),
+        initialDisplayMode = if (typing) DisplayMode.Input else DisplayMode.Picker,
+        yearRange = 1910..java.time.LocalDate.ofEpochDay(max).year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= max * DAY
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            MainButton("Übernehmen", { state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY)) } }, Modifier.padding(end = 12.dp, bottom = 12.dp), enabled = state.selectedDateMillis != null)
+        },
+        dismissButton = { LineButton("Abbrechen", onClose, Modifier.padding(bottom = 12.dp), color = C.Outline) },
+    ) { DatePicker(state) }
+}
+
+/** Sport eintragen: Sportart, Dauer, Kalorien. Geschätzt nach MET oder selbst eingetragen. */
+@Composable
+fun SportSheet(day: Long, kg: Double?, edit: SportEntry?, onClose: () -> Unit, onDelete: () -> Unit, onSave: (SportEntry) -> Unit) {
+    var sport by remember { mutableStateOf(Sports.byCode(edit?.code)) }
+    var other by remember { mutableStateOf(edit?.code == Sports.OTHER) }
+    var otherName by remember { mutableStateOf(if (edit?.code == Sports.OTHER) edit.name else "") }
+    var query by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf(edit?.minutes?.toString() ?: "30") }
+    var own by remember { mutableStateOf(edit?.takeIf { !it.estimated }?.let { plain(it.kcal) } ?: "") }
+
+    Sheet(onClose) {
+        val s = sport
+        if (s == null && !other) {
+            Heading("Welche Sportart?", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+            Gap(12.dp)
+            SearchBox(query, { query = it }, "Sportart suchen")
+            Gap(6.dp)
+            val list = Sports.all.filter { searchKey(query) in searchKey(it.name) }
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(list, key = { it.code }) { x: Sport ->
+                    Row(Modifier.fillMaxWidth().clickable { sport = x }.padding(vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Txt(x.name, T.medium, modifier = Modifier.weight(1f))
+                        if (kg != null) Txt("${fmt(Science.sportNetKcal(x.met, kg, 30))} kcal in 30 min", T.small, C.Soft)
+                    }
+                    Rule()
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().clickable { other = true }.padding(vertical = 13.dp)) { Txt("Andere Sportart", T.strong, C.Teal) }
+                }
+            }
+        } else {
+            val min = minutes.toIntOrNull() ?: 0
+            val estimate = if (s != null && kg != null) Science.sportNetKcal(s.met, kg, min) else null
+            val typed = parseNumber(own)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Heading(s?.name ?: "Andere Sportart", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight), modifier = Modifier.weight(1f))
+                    Txt("Ändern", T.button, C.Teal, Modifier.clip(Corner).clickable { sport = null; other = false }.padding(12.dp))
+                }
+                if (other) Field("Sportart", otherName, { otherName = it.take(40) }, Modifier.fillMaxWidth())
+                Field("Dauer", minutes, { v -> if (v.length <= 3) minutes = v.filter { it.isDigit() } }, Modifier.fillMaxWidth(), number = true, suffix = "min")
+                Chips { listOf(20, 30, 45, 60, 90).forEach { v -> Chip("$v min", min == v, { minutes = "$v" }) } }
+                Field(
+                    if (estimate == null) "Verbrannte kcal" else "Verbrannte kcal, falls gemessen", own, { own = it }, Modifier.fillMaxWidth(), number = true, suffix = "kcal", last = true,
+                    hint = "Von Uhr oder Gerät: die aktiven Kalorien, nicht die gesamten.",
+                )
+                LabelCard {
+                    val value = typed ?: estimate
+                    Txt(if (value == null) "Trage die Kalorien ein" else "${fmt(value)} kcal", T.mid, C.Ink)
+                    Txt(
+                        when {
+                            typed != null -> "Dein eigener Wert."
+                            estimate != null -> "Geschätzt aus Sportart, Dauer und ${fmtAmount(kg!!)} kg. Dein Ruheverbrauch ist schon abgezogen."
+                            s != null -> "Mit deinem Gewicht im Bereich Körper schätzt die App den Wert für dich."
+                            else -> "Für eigene Sportarten gibt es keine Schätzung."
+                        },
+                        T.small, C.InkSoft,
+                    )
+                }
+                val value = typed ?: estimate
+                MainButton("Sport speichern", {
+                    onSave(
+                        SportEntry(
+                            id = edit?.id ?: 0, day = day, code = s?.code ?: Sports.OTHER, name = s?.name ?: otherName.trim().ifEmpty { "Sport" },
+                            minutes = min, kcal = value ?: 0.0, estimated = typed == null,
+                        ),
+                    )
+                }, Modifier.fillMaxWidth(), enabled = min > 0 && value != null)
+                if (edit != null) LineButton("Eintrag löschen", onDelete, Modifier.fillMaxWidth(), color = C.Warn)
+            }
+        }
+    }
+}

@@ -1,0 +1,193 @@
+package app.tealspoon.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.room.withTransaction
+import app.tealspoon.core.Nutrition
+import java.io.File
+import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+const val DAY_MS = 86_400_000L
+const val CHECK_EVERY_MS = 90 * DAY_MS
+
+sealed interface ScanResult {
+    data class Saved(val productId: Long, val known: Boolean) : ScanResult
+    /** Gefunden, aber kcal oder Eiweiß fehlen. */
+    data class Incomplete(val draft: OffProduct) : ScanResult
+    data class NotFound(val barcode: String) : ScanResult
+    data class Failed(val barcode: String, val offline: Boolean) : ScanResult
+}
+
+class Repo(private val context: Context, val db: AppDb, private val off: OpenFoodFacts) {
+    val dao = db.dao()
+    val bls = Bls(context)
+    private val json = Json { ignoreUnknownKeys = true }
+    val imageDir = File(context.filesDir, "images").apply { mkdirs() }
+
+    // ---------- Scannen ----------
+
+    suspend fun scan(barcode: String): ScanResult {
+        dao.productByBarcode(barcode)?.let { p ->
+            if (p.archived) dao.update(p.copy(archived = false))
+            return ScanResult.Saved(p.id, known = true)
+        }
+        return when (val r = off.product(barcode)) {
+            is OffResult.Found -> {
+                val n = r.product.nutrition
+                if (n == null || r.product.name.isEmpty()) ScanResult.Incomplete(r.product)
+                else ScanResult.Saved(saveFromOff(r.product, n), known = false)
+            }
+            OffResult.NotFound -> ScanResult.NotFound(barcode)
+            OffResult.Offline -> ScanResult.Failed(barcode, offline = true)
+            OffResult.Busy -> ScanResult.Failed(barcode, offline = false)
+        }
+    }
+
+    private suspend fun saveFromOff(p: OffProduct, n: Nutrition): Long {
+        val now = System.currentTimeMillis()
+        val id = dao.insert(
+            Product(
+                source = Source.OFF, barcode = p.barcode, name = p.name, brand = p.brand, packaging = p.packaging,
+                unit = p.unit, nutrition = n, servingSize = p.servingSize, imageUrl = p.imageUrl,
+                baseline = json.encodeToString(n), checkedAt = now, createdAt = now,
+            ),
+        )
+        return id
+    }
+
+    /** Holt das Produktbild nach dem Speichern, damit der Scan nicht darauf wartet. */
+    suspend fun fetchImage(productId: Long) {
+        val p = dao.product(productId) ?: return
+        val url = p.imageUrl ?: return
+        if (p.imageFile != null && File(imageDir, p.imageFile).exists()) return
+        val bytes = off.image(url) ?: return
+        val bmp = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } ?: return
+        setImage(productId, bmp)
+    }
+
+    suspend fun setImage(productId: Long, source: Bitmap) = withContext(Dispatchers.IO) {
+        val scale = 600f / max(source.width, source.height)
+        val bmp = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
+        val name = "p${productId}_${System.currentTimeMillis()}.jpg"
+        File(imageDir, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        val p = dao.product(productId) ?: return@withContext
+        p.imageFile?.let { File(imageDir, it).delete() }
+        dao.update(p.copy(imageFile = name))
+    }
+
+    suspend fun setImage(productId: Long, uri: Uri) = withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+        val bmp = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return@withContext
+        setImage(productId, bmp)
+    }
+
+    // ---------- Produkte ----------
+
+    suspend fun productFromBls(food: BlsFood): Long {
+        dao.productByBls(food.code)?.let { p ->
+            if (p.archived) dao.update(p.copy(archived = false))
+            return p.id
+        }
+        return dao.insert(
+            Product(
+                source = Source.BLS, blsCode = food.code, name = food.name, nutrition = food.nutrition,
+                unit = "g", createdAt = System.currentTimeMillis(), // der BLS rechnet immer pro 100 g, auch bei Getränken
+            ),
+        )
+    }
+
+    suspend fun saveEdited(p: Product, draft: OffProduct?): Long {
+        if (p.id != 0L) {
+            dao.update(p.copy(edited = true))
+            return p.id
+        }
+        val now = System.currentTimeMillis()
+        return dao.insert(
+            p.copy(
+                edited = true, createdAt = now,
+                source = if (draft != null) Source.OFF else Source.OWN,
+                imageUrl = draft?.imageUrl, servingSize = draft?.servingSize,
+                checkedAt = if (draft != null) now else 0,
+            ),
+        )
+    }
+
+    suspend fun remove(p: Product) {
+        if (dao.usesInRecipes(p.id) > 0) {
+            dao.update(p.copy(archived = true, pending = null))
+        } else {
+            p.imageFile?.let { File(imageDir, it).delete() }
+            dao.delete(p)
+        }
+    }
+
+    // ---------- Quartalsprüfung ----------
+
+    /** Prüft fällige Produkte und gibt zurück, wie viele geändert sind. Alte Werte bleiben, bis der Nutzer entscheidet. */
+    suspend fun checkProducts(all: Boolean = false, limit: Int = 90, pause: suspend () -> Unit, onProgress: (Int, Int) -> Unit = { _, _ -> }): CheckSummary {
+        val before = if (all) Long.MAX_VALUE else System.currentTimeMillis() - CHECK_EVERY_MS
+        val due = dao.dueForCheck(before, limit)
+        var changed = 0
+        var failed = 0
+        due.forEachIndexed { i, old ->
+            if (i > 0) pause()
+            onProgress(i, due.size)
+            when (val r = off.product(old.barcode!!)) {
+                is OffResult.Found -> {
+                    val p = dao.product(old.id) ?: return@forEachIndexed
+                    val now = r.product.nutrition
+                    val base = p.baseline?.let { runCatching { json.decodeFromString<Nutrition>(it) }.getOrNull() }
+                    val differs = now != null && base != null && now.differsFrom(base)
+                    if (differs) changed++
+                    dao.update(
+                        p.copy(
+                            checkedAt = System.currentTimeMillis(),
+                            pending = if (differs) json.encodeToString(now!!) else p.pending,
+                            baseline = p.baseline ?: now?.let { json.encodeToString(it) },
+                            imageUrl = p.imageUrl ?: r.product.imageUrl,
+                        ),
+                    )
+                }
+                OffResult.NotFound -> dao.product(old.id)?.let { dao.update(it.copy(checkedAt = System.currentTimeMillis())) }
+                OffResult.Offline, OffResult.Busy -> failed++
+            }
+        }
+        return CheckSummary(due.size, changed, failed)
+    }
+
+    fun pendingOf(p: Product): Nutrition? = p.pending?.let { runCatching { json.decodeFromString<Nutrition>(it) }.getOrNull() }
+
+    suspend fun resolvePending(p: Product, take: Boolean) {
+        val new = pendingOf(p) ?: return
+        dao.update(
+            p.copy(
+                nutrition = if (take) new else p.nutrition,
+                edited = if (take) false else p.edited,
+                baseline = p.pending, pending = null,
+            ),
+        )
+        count(Counter.REVIEWED)
+    }
+
+    suspend fun count(name: String) = dao.upsert(Counter(name, (dao.counter(name) ?: 0) + 1))
+
+    // ---------- Rezepte ----------
+
+    suspend fun removeRecipe(r: Recipe) = db.withTransaction {
+        dao.deleteItemsOf(r.id)
+        dao.delete(r)
+    }
+}
+
+data class CheckSummary(val checked: Int, val changed: Int, val failed: Int)

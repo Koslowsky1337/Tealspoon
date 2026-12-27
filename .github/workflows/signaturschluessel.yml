@@ -1,0 +1,31 @@
+name: Signaturschlüssel erzeugen
+
+# Einmal von Hand starten. Der Schlüssel verlässt GitHub nur als Download für dich, er landet nie im Repo.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Schlüssel erzeugen
+        run: |
+          mkdir out
+          export PW="$(openssl rand -hex 24)"
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore out/tealspoon-release.jks -storetype PKCS12 -alias tealspoon -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Tealspoon" -storepass:env PW -keypass:env PW
+          base64 -w0 out/tealspoon-release.jks > out/KEYSTORE_BASE64.txt
+          printf '%s' "$PW" > out/KEYSTORE_PASSWORD.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signaturschluessel
+          path: out/
+          retention-days: 1
