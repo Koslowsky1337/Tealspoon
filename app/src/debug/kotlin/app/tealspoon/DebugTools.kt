@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -28,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -272,7 +276,10 @@ fun DebugSection(vm: MainVm) {
         Txt("Nur in der Test-App. Der Selbsttest bedient die App für etwa eine Minute selbst, mit Beispieldaten in einem eigenen Fenster. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
 
         val passed = checks.count { it.ok }
-        if (now != null || checks.isNotEmpty()) LabelCard {
+        // Nach dem Rundgang rollt das Ergebnis samt Teilen-Knopf von selbst ins Bild.
+        val result = remember { BringIntoViewRequester() }
+        LaunchedEffect(finished) { if (finished) { delay(400); result.bringIntoView(Rect(0f, 0f, 1f, 1_400f)) } }
+        if (now != null || checks.isNotEmpty()) LabelCard(Modifier.bringIntoViewRequester(result)) {
             Txt(if (!finished) "Selbsttest läuft" else if (passed == checks.size) "Alles bestanden" else "${checks.size - passed} von ${checks.size} nicht bestanden", T.mid, C.Ink)
             Txt(if (!finished) "Prüfe: $now" else "$passed von ${checks.size} Prüfungen. Das Protokoll ist bereit zum Teilen.", T.small, C.InkSoft)
         }
