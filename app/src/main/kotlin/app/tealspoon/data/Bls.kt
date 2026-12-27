@@ -58,11 +58,10 @@ class Bls(private val context: Context) {
             if (words.isEmpty() || words.sumOf { it.length } < 2) return emptyList()
             val direct = find(foods, words)
             val also = if (words.any { it in ALSO }) find(foods, words.flatMap { w -> ALSO[w]?.let(::keys) ?: listOf(w) }) else emptyList()
-            val all = (also + direct).distinctBy { it.code }
-            if (all.isNotEmpty()) return all.take(limit)
-            // Mehrzahl: "Champignons", "Tomaten"
-            val shorter = words.map { w -> listOf("en", "n", "s", "e").firstOrNull { w.length > 5 && w.endsWith(it) }?.let { w.removeSuffix(it) } ?: w }
-            return if (shorter == words) emptyList() else find(foods, shorter).take(limit)
+            // Mehrzahl: Bei "Tomaten" soll "Tomate roh" vor "Tomatenketchup" stehen.
+            val singular = listOf("n", "en", "e", "s").filter { words.first().length > 4 && words.first().endsWith(it) }
+                .flatMap { end -> find(foods, listOf(words.first().removeSuffix(end)) + words.drop(1)).filter { it.rank(words.first().removeSuffix(end)) == 0 } }
+            return (also + singular + direct).distinctBy { it.code }.take(limit)
         }
 
         private fun keys(text: String) = text.trim().split(Regex("\\s+")).map(::searchKey).filter { it.isNotEmpty() }

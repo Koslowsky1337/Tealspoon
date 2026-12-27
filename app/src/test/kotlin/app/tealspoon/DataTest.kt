@@ -45,7 +45,9 @@ class DataTest {
         assertEquals("Reis poliert, roh", first("reis").first())
         assertEquals("Karotte/Möhre, roh", first("möhre roh").first())
         assertEquals("Broccoli roh", first("brokkoli").first())
-        assertTrue(first("Tomaten").first().startsWith("Tomate"))
+        assertEquals("Tomate roh", first("Tomaten").first())
+        assertEquals("Apfel roh", first("Äpfel").first())
+        assertTrue(first("Kartoffeln").first().startsWith("Kartoffel "))
         assertTrue(first("xyzxyz").isEmpty())
     }
 
