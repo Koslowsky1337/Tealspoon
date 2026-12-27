@@ -44,7 +44,15 @@ def find(label, exact=True, wait=12, last=False):
     end = time.time() + wait
     while time.time() < end:
         hits = []
-        for n in nodes():
+        seen = nodes()
+        if any(n.get("text") == "Wait" for n in seen):  # Systemmeldung, nicht unsere App
+            w = next(n for n in seen if n.get("text") == "Wait")
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", w.get("bounds")))
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            end += 8
+            time.sleep(3)
+            continue
+        for n in seen:
             for v in (n.get("text"), n.get("content-desc")):
                 if v and (v == label if exact else label in v):
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
@@ -312,6 +320,16 @@ def quellen():
 FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen]
 
 print(adb("install", "-r", "-g", APK))
+# Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+for _ in range(12):
+    load = adb("shell", "cat", "/proc/loadavg").split()
+    print("Auslastung", load[:1], flush=True)
+    if load and float(load[0]) < 4:
+        break
+    time.sleep(10)
+start()
+time.sleep(8)
 wanted = sys.argv[3:]
 report = []
 for f in FEATURES:
