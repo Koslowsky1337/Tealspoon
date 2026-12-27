@@ -277,6 +277,15 @@ object Tour {
             r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Koslowsky"); r.tap("MIT License"); r.see("Permission is hereby granted")
             r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe mit deinen Werten")
         }
+        step("Ein ganzes Jahr Einträge") {
+            val some = dao.allDiary().filter { it.day == t - 1 }
+            withContext(Dispatchers.Default) { dao.insertDiary((10L..375L).flatMap { d -> (some + some).map { it.copy(id = 0, day = t - d) } }) }
+            val start = System.currentTimeMillis()
+            r.tap("Monat"); r.tap("Vorheriger Monat"); r.see("Tage notiert", 10_000); r.tap("Vorheriger Monat"); r.see("Tage notiert")
+            val ms = System.currentTimeMillis() - start
+            if (ms > 8_000) throw RobotError("zu langsam: $ms ms")
+            r.until("Erfolge nicht nachgerechnet", 15_000) { dao.allUnlocked().any { it.id == "days365" } }
+        }
         step("Backup-Datei schreiben und lesen") {
             val file = File(a.cacheDir, "selbsttest.zip")
             val done = CompletableDeferred<Boolean>()

@@ -131,6 +131,7 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
                 Heading("Über Tealspoon")
                 LineButton("So wird gerechnet", { go("science") }, Modifier.fillMaxWidth(), color = C.Outline)
                 LineButton("Lizenzen und Datenquellen", { go("licenses") }, Modifier.fillMaxWidth(), color = C.Outline)
+                Txt("Tealspoon hilft beim Mitzählen und Lernen. Die App ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.", T.small, C.Soft)
                 Txt("Version ${BuildConfig.VERSION_NAME}\n$COPYRIGHT", T.small, C.Soft)
             }
             DebugSection(vm)

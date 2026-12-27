@@ -122,6 +122,11 @@ def close_hint():
     time.sleep(5)
 
 
+def app_crashed():
+    """uiautomator stürzt gelegentlich selbst ab. Hier zählt nur unsere App."""
+    return f"Process: {PKG}" in adb("logcat", "-d", "-v", "brief", "-s", "AndroidRuntime")
+
+
 # ---------- Features ----------
 
 def bedarf():
@@ -304,6 +309,60 @@ def backup():
     # Einspielen prüft der Selbsttest der App, der Dateiwähler von Android lässt sich hier nicht verlässlich bedienen.
 
 
+def reach(label, tries=8):
+    """Scrollt, bis etwas zu sehen ist."""
+    for _ in range(tries):
+        if find(label, wait=2):
+            return
+        scroll(900)
+    raise Missing(f"nicht erreicht: {label}")
+
+
+def testbereich():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    reach("Selbsttest starten")
+    tap("Selbsttest starten")
+    time.sleep(3)
+    shot("1-laeuft")
+    # Während des Rundgangs nicht mit uiautomator dazwischenfunken, das Ergebnis steht im Protokoll.
+    lines = []
+    for _ in range(60):
+        time.sleep(4)
+        lines = re.findall(r"Selbsttest: (OK|FEHLER) (.*)", adb("logcat", "-d", "-s", "Tealspoon"))
+        if any(n.startswith("Protokoll") for _, n in lines):
+            break
+    for state, n in lines:
+        print("SELBSTTEST", state, n.strip(), flush=True)
+    ok = find("Protokoll ist bereit", exact=False)
+    shot("2-ergebnis")
+    if not ok:
+        raise Missing("Selbsttest wird nicht fertig")
+    see("Alles bestanden")
+    tap("Protokoll teilen")
+    time.sleep(3)
+    shot("3-teilen")
+
+
+def erinnerung():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    reach("Sport-Erinnerung in 10 Sekunden")
+    tap("Sport-Erinnerung in 10 Sekunden")
+    time.sleep(16)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(3)
+    shot("1-benachrichtigung")
+    tap("Hast du heute Sport gemacht?")
+    see("Nein, heute nicht")
+    shot("2-frage")
+    tap("Ja, eintragen")
+    see("Welche Sportart?")
+    shot("3-sportart")
+
+
 def quellen():
     fresh(demo=True)
     tap("Körper", last=True)
@@ -445,7 +504,7 @@ for f in FEATURES:
         result = "ok"
     except Missing as e:
         result = str(e)
-    crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if l.startswith("E/AndroidRuntime") or ("ANR in" in l and PKG in l)]
+    crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if (l.startswith("E/AndroidRuntime") and app_crashed()) or ("ANR in" in l and PKG in l)]
     if crash:
         result = "ABSTURZ: " + " | ".join(l.split("): ", 1)[-1] for l in crash[:12])
     if result != "ok":  # alles, was beim Suchen der Ursache hilft
