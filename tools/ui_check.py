@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Klickt sich auf einem Android-Emulator durch die Test-App, macht Screenshots und meldet Abstürze.
-Aufruf: python3 tools/ui_check.py app-debug.apk ausgabeordner"""
+"""Prüft die Test-App auf einem Android-Emulator, ein Feature nach dem anderen.
+
+Jedes Feature startet mit einer frischen App, ein Fehler zieht die anderen nicht mit.
+Aufruf: python3 tools/ui_check.py app-debug.apk ausgabeordner [feature ...]"""
 import os
 import re
 import subprocess
@@ -12,6 +14,11 @@ APK, OUT = sys.argv[1], sys.argv[2]
 PKG = "app.tealspoon.test"
 os.makedirs(OUT, exist_ok=True)
 problems = []
+current = ""
+
+
+class Missing(Exception):
+    pass
 
 
 def adb(*a, binary=False):
@@ -49,20 +56,16 @@ def find(label, exact=True, wait=12, last=False):
 def tap(label, exact=True, wait=12, last=False):
     p = find(label, exact, wait, last)
     if not p:
-        problems.append(f"nicht gefunden: {label}")
-        print("::warning::nicht gefunden:", label)
         shot("fehlt-" + re.sub(r"\W+", "_", label))
-        return False
+        raise Missing(f"nicht gefunden: {label}")
     adb("shell", "input", "tap", str(p[0]), str(p[1]))
     time.sleep(1.0)
-    return True
 
 
 def see(label, exact=False, wait=12):
     if not find(label, exact, wait):
-        problems.append(f"nicht zu sehen: {label}")
-        print("::warning::nicht zu sehen:", label)
         shot("fehlt-" + re.sub(r"\W+", "_", label))
+        raise Missing(f"nicht zu sehen: {label}")
 
 
 def write(text):
@@ -72,7 +75,7 @@ def write(text):
 
 def shot(name):
     time.sleep(0.7)
-    with open(f"{OUT}/{name}.png", "wb") as f:
+    with open(f"{OUT}/{current}-{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
     print("Bild", name)
 
@@ -92,112 +95,221 @@ def start(activity="MainActivity"):
     time.sleep(2.5)
 
 
-print(adb("install", "-r", "-g", APK))
-adb("logcat", "-c")
+def fresh(demo):
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "pm", "clear", PKG)
+    for p in ("CAMERA", "POST_NOTIFICATIONS"):
+        adb("shell", "pm", "grant", PKG, "android.permission." + p)
+    adb("logcat", "-c")
+    start("DemoActivity" if demo else "MainActivity")
+    time.sleep(5 if demo else 1)
 
-# --- Teil 1: neue Nutzerin, alles von Hand ---
-start()
-shot("01-leer")
-tap("Angaben eintragen")
-tap("Weiblich")
-tap("Größe")
-write("168")
-tap("Speichern")
-tap("Gewicht", exact=True)
-if find("Speichern", wait=3) is None:  # Reiter statt Zeile getroffen
+
+def close_hint():
+    """Der Hinweis auf neue Erfolge liegt kurz über der Kopfzeile."""
+    time.sleep(5)
+
+
+# ---------- Features ----------
+
+def bedarf():
+    fresh(demo=False)
+    shot("1-start")
+    tap("Angaben eintragen")
+    tap("Weiblich")
+    tap("Größe")
+    write("168")
+    tap("Speichern")
+    tap("Gewicht", last=True)
+    write("64,5")
+    tap("Speichern")
+    tap("Geburtsdatum")
+    shot("2-datum")
+    tap("Datum", exact=False, wait=5)
+    write("14051990")
+    shot("3-datum-getippt")
+    tap("Übernehmen")
+    see("Tagesziel")
+    see("Normalgewicht")
+    shot("4-ergebnis")
+    tap("Körperfett (freiwillig)")
+    tap("Mit Maßband")
+    tap("Hals")
+    write("33")
+    tap("Taille")
+    write("74")
+    tap("Hüfte")
+    write("99")
+    see("% Körperfett")
+    shot("5-koerperfett")
+    adb("shell", "input", "keyevent", "111")
+    tap("Speichern")
+    see("Mit deinem Körperfettanteil gerechnet")
+    scroll()
+    shot("6-ziele")
+
+
+def scannen():
+    fresh(demo=True)
+    tap("Produkt scannen")
+    time.sleep(3)
+    shot("1-kamera")
+    tap("Barcode")
+    write("4000540000108")
+    shot("2-zahl")
+    tap("Suchen")
+    see("Nährwerte", wait=30)
+    time.sleep(5)
+    shot("3-produkt-mit-bild")
+    tap("Eintragen")
+    shot("4-menge")
+    tap("Heute eintragen")
+    see("kcal übrig")
+    shot("5-heute")
+
+
+def ohne_barcode():
+    fresh(demo=True)
+    tap("Produkte", last=True)
+    shot("1-vorrat")
+    tap("Produkt ohne Barcode hinzufügen")
+    tap("Apfel, Reis, Skyr", exact=False)
+    write("tomaten")
+    see("Tomate roh")
+    shot("2-suche")
+    tap("Tomate roh")
+    see("Nährwerte")
+    shot("3-tomate")
+
+
+def tagebuch():
+    fresh(demo=True)
+    shot("1-heute")
+    scroll()
+    shot("2-mahlzeiten")
+    tap("Hafer Flocken")
+    see("Änderung speichern")
+    shot("3-aendern")
+    tap("Änderung speichern")
+
+
+def rezepte():
+    fresh(demo=True)
+    tap("Rezepte", last=True)
+    shot("1-liste")
+    tap("Linsen-Bolognese")
+    see("Zutaten")
+    shot("2-rezept")
+    tap("100 g fertig")
+    shot("3-pro-100g")
+    tap("Eintragen")
+    shot("4-eintragen")
+
+
+def pruefung():
+    fresh(demo=True)
+    tap("Produkte", last=True)
+    tap("Prüfen 1")
+    tap("Vollkornspaghetti")
+    see("Wenn du die neuen Werte nimmst")
+    shot("1-vergleich")
+    tap("Neue Werte übernehmen")
+    see("354", exact=True)
+    shot("2-uebernommen")
+
+
+def gewicht():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    shot("1-bedarf")
+    tap("Gewicht")
+    see("Zielgewicht")
+    shot("2-verlauf")
     tap("Gewicht eintragen")
-write("64,5")
-tap("Speichern")
-tap("Bedarf")
-tap("Geburtsdatum")
-shot("02-geburtsdatum")
-tap("Datum", exact=False, wait=4)
-write("14051990")
-shot("02b-geburtsdatum")
-tap("Übernehmen")
-see("Tagesziel")
-shot("03-bedarf-neu")
-tap("Produkt scannen")
-time.sleep(3)
-shot("04-scanner")
-tap("Barcode")
-write("4000540000108")
-adb("shell", "input", "keyevent", "66")
-tap("Suchen")
-see("Nährwerte", wait=25)
-time.sleep(4)
-shot("05-gescannt")
-tap("Eintragen")
-time.sleep(1)
-shot("06-menge")
-tap("Heute eintragen")
-time.sleep(1)
-shot("07-heute-erster-eintrag")
+    shot("3-eingabe")
 
-# --- Teil 2: gefüllte App ---
-adb("shell", "pm", "clear", PKG)
-adb("shell", "pm", "grant", PKG, "android.permission.CAMERA")
-adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
-start("DemoActivity")
-time.sleep(6)
-shot("10-heute")
-tap("Ja")
-shot("11-sportarten")
-tap("Joggen, eigenes Tempo")
-shot("12-sport")
-tap("Sport speichern")
-time.sleep(5)
-shot("13-heute-mit-sport")
-scroll()
-shot("14-heute-unten")
-tap("Produkte", last=True)
-shot("15-produkte")
-tap("Prüfen 1")
-tap("Vollkornspaghetti")
-shot("16-pruefung")
-tap("Neue Werte übernehmen")
-time.sleep(5)
-tap("Produkt ohne Barcode hinzufügen")
-tap("Apfel, Reis, Skyr", exact=False)
-write("ei")
-time.sleep(1.5)
-shot("17-suche")
-back()
-back()
-tap("Rezepte", last=True)
-shot("18-rezepte")
-tap("Linsen-Bolognese")
-shot("19-rezept")
-tap("Eintragen")
-shot("20-rezept-eintragen")
-back()
-back()
-tap("Körper", last=True)
-shot("21-bedarf")
-scroll()
-shot("22-bedarf-unten")
-scroll(-1100)
-tap("Gewicht")
-shot("23-gewicht")
-tap("Sport")
-shot("24-sport")
-scroll()
-shot("25-sport-unten")
-tap("Heute", last=True)
-scroll(-1100)
-tap("Erfolge")
-shot("26-erfolge")
-back()
-tap("Körper", last=True)
-tap("Einstellungen und Backup")
-shot("27-einstellungen")
-tap("So wird gerechnet")
-shot("28-quellen")
 
-log = adb("logcat", "-d", "-v", "brief")
-crash = [l for l in log.splitlines() if l.startswith("E/AndroidRuntime")]
-with open(f"{OUT}/bericht.txt", "w") as f:
-    f.write("\n".join(problems + crash))
-print("\n".join(crash[:60]))
-print("Probleme:", problems)
-sys.exit(1 if crash else 0)
+def sport():
+    fresh(demo=True)
+    tap("Ja")
+    shot("1-auswahl")
+    tap("Joggen, eigenes Tempo")
+    see("Geschätzt aus Sportart", exact=False)
+    shot("2-dauer")
+    tap("Sport speichern")
+    close_hint()
+    see("durch Sport im Ziel")
+    shot("3-heute")
+    tap("Körper", last=True)
+    tap("Sport")
+    shot("4-kalender")
+    scroll()
+    shot("5-tag")
+
+
+def erfolge():
+    fresh(demo=True)
+    close_hint()
+    time.sleep(25)
+    tap("Erfolge")
+    see("Dranbleiben")
+    shot("1-oben")
+    scroll()
+    shot("2-unten")
+
+
+def backup():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    see("Backup speichern")
+    shot("1-einstellungen")
+    tap("Backup speichern")
+    time.sleep(3)
+    shot("2-ordner")
+    tap("SAVE" if find("SAVE", wait=4) else "Speichern")
+    see("Backup gespeichert")
+    shot("3-gespeichert")
+    tap("Backup einspielen")
+    tap("Datei wählen")
+    time.sleep(3)
+    shot("4-auswahl")
+    tap("Tealspoon-Backup", exact=False)
+    see("Backup eingespielt", wait=20)
+    shot("5-eingespielt")
+    back()
+    tap("Rezepte", last=True)
+    see("Linsen-Bolognese")
+
+
+def quellen():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    tap("So wird gerechnet")
+    see("Grundumsatz ohne Körperfettanteil")
+    shot("1-quellen")
+
+
+FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, erfolge, backup, quellen]
+
+print(adb("install", "-r", "-g", APK))
+wanted = sys.argv[3:]
+report = []
+for f in FEATURES:
+    if wanted and f.__name__ not in wanted:
+        continue
+    current = f.__name__
+    try:
+        f()
+        result = "ok"
+    except Missing as e:
+        result = str(e)
+    crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if l.startswith("E/AndroidRuntime")]
+    if crash:
+        result = "ABSTURZ: " + " | ".join(l.split("): ", 1)[-1] for l in crash[:12])
+    report.append(f"{current}: {result}")
+    print("ERGEBNIS", report[-1], flush=True)
+with open(f"{OUT}/bericht.txt", "w") as out:
+    out.write("\n".join(report))
+sys.exit(0 if all(r.endswith(": ok") for r in report) else 1)

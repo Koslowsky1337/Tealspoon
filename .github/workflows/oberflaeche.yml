@@ -1,8 +1,13 @@
 name: Oberfläche prüfen
 
-# Startet die Test-App auf einem Emulator, klickt sich durch und sammelt Screenshots.
+# Prüft die Test-App auf einem Emulator, ein Feature nach dem anderen, und sammelt Screenshots.
 on:
   workflow_dispatch:
+    inputs:
+      features:
+        description: 'Nur diese Features, zum Beispiel: scannen sport (leer = alle)'
+        required: false
+        default: ''
   push:
     branches: [ui-check]
 
@@ -42,7 +47,9 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
-          script: python3 tools/ui_check.py app/build/outputs/apk/debug/app-debug.apk screens
+          script: python3 tools/ui_check.py app/build/outputs/apk/debug/app-debug.apk screens $FEATURES
+        env:
+          FEATURES: ${{ inputs.features }}
       - name: Screenshots ablegen
         if: always()
         env:
