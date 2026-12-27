@@ -395,7 +395,7 @@ private fun WeekView(vm: MainVm, range: LongRange, diary: List<DiaryEntry>, body
                 val next = maxOf(range.first, today() + 1)
                 LineButton("${dayTitle(next)} planen", { openDay(next) }, Modifier.fillMaxWidth())
             } else {
-                Txt((if (count == 1) "Ein Eintrag geplant" else "$count Einträge geplant") + (if (future) "." else ", ab heute für sieben Tage.", T.body, C.Body)
+                Txt((if (count == 1) "Ein Eintrag geplant" else "$count Einträge geplant") + (if (future) "." else ", ab heute für sieben Tage."), T.body, C.Body)
                 Gap(12.dp)
                 MainButton("Einkaufsliste", { go(if (future) "shopping/1" else "shopping/0") }, Modifier.fillMaxWidth())
             }
