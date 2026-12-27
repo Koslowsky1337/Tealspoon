@@ -7,7 +7,7 @@ on:
     branches: [ui-check]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ui
@@ -43,9 +43,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
           script: python3 tools/ui_check.py app/build/outputs/apk/debug/app-debug.apk screens
-      - uses: actions/upload-artifact@v4
+      - name: Screenshots ablegen
         if: always()
-        with:
-          name: screens
-          path: screens/
-          retention-days: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d screens ] || exit 0
+          (cd screens && zip -q -r ../screenshots.zip .)
+          gh release view screenshots >/dev/null 2>&1 || gh release create screenshots --prerelease --title "Screenshots vom letzten Durchlauf" --notes "Automatisch erzeugt, mit erfundenen Beispieldaten."
+          gh release upload screenshots screenshots.zip --clobber

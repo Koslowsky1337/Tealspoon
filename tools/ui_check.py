@@ -30,21 +30,24 @@ def nodes():
     return []
 
 
-def find(label, exact=True, wait=12):
+def find(label, exact=True, wait=12, last=False):
     end = time.time() + wait
     while time.time() < end:
+        hits = []
         for n in nodes():
             for v in (n.get("text"), n.get("content-desc")):
                 if v and (v == label if exact else label in v):
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
                     if x2 > x1 and y2 > y1:
-                        return (x1 + x2) // 2, (y1 + y2) // 2
+                        hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
+        if hits:
+            return hits[-1 if last else 0]
         time.sleep(0.6)
     return None
 
 
-def tap(label, exact=True, wait=12):
-    p = find(label, exact, wait)
+def tap(label, exact=True, wait=12, last=False):
+    p = find(label, exact, wait, last)
     if not p:
         problems.append(f"nicht gefunden: {label}")
         print("::warning::nicht gefunden:", label)
@@ -125,6 +128,7 @@ see("Nährwerte", wait=25)
 time.sleep(4)
 shot("05-gescannt")
 tap("Eintragen")
+time.sleep(1)
 shot("06-menge")
 tap("Heute eintragen")
 time.sleep(1)
@@ -146,8 +150,9 @@ time.sleep(5)
 shot("13-heute-mit-sport")
 scroll()
 shot("14-heute-unten")
-tap("Produkte")
+tap("Produkte", last=True)
 shot("15-produkte")
+tap("Prüfen 1")
 tap("Vollkornspaghetti")
 shot("16-pruefung")
 tap("Neue Werte übernehmen")
@@ -159,7 +164,7 @@ time.sleep(1.5)
 shot("17-suche")
 back()
 back()
-tap("Rezepte")
+tap("Rezepte", last=True)
 shot("18-rezepte")
 tap("Linsen-Bolognese")
 shot("19-rezept")
@@ -167,7 +172,7 @@ tap("Eintragen")
 shot("20-rezept-eintragen")
 back()
 back()
-tap("Körper")
+tap("Körper", last=True)
 shot("21-bedarf")
 scroll()
 shot("22-bedarf-unten")
@@ -178,18 +183,19 @@ tap("Sport")
 shot("24-sport")
 scroll()
 shot("25-sport-unten")
-tap("Heute")
+tap("Heute", last=True)
+scroll(-1100)
 tap("Erfolge")
 shot("26-erfolge")
 back()
-tap("Körper")
+tap("Körper", last=True)
 tap("Einstellungen und Backup")
 shot("27-einstellungen")
 tap("So wird gerechnet")
 shot("28-quellen")
 
 log = adb("logcat", "-d", "-v", "brief")
-crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or "AndroidRuntime" in l]
+crash = [l for l in log.splitlines() if l.startswith("E/AndroidRuntime")]
 with open(f"{OUT}/bericht.txt", "w") as f:
     f.write("\n".join(problems + crash))
 print("\n".join(crash[:60]))

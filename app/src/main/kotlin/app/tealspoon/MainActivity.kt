@@ -1,5 +1,7 @@
 package app.tealspoon
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -67,10 +69,17 @@ import app.tealspoon.ui.T
 import app.tealspoon.ui.TealspoonTheme
 import app.tealspoon.ui.TodayScreen
 import app.tealspoon.ui.Txt
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val vm: MainVm by viewModels()
+
+    /** Die App ist deutsch. Damit passen auch Kalender und Systemtexte, wenn das Gerät anders eingestellt ist. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(Configuration().apply { setLocale(Locale.GERMANY) })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
