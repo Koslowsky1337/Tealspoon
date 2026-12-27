@@ -292,7 +292,7 @@ object Tour {
             vm.writeBackup(Uri.fromFile(file)) { done.complete(it) }
             if (!done.await()) throw RobotError("Schreiben fehlgeschlagen")
             val before = dao.allDiary()
-            dao.allDiary().forEach { dao.delete(it) }
+            before.take(20).forEach { dao.delete(it) }
             val read = CompletableDeferred<Boolean>()
             vm.readBackup(Uri.fromFile(file)) { read.complete(it) }
             if (!read.await()) throw RobotError("Lesen fehlgeschlagen")

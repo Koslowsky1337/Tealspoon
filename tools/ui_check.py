@@ -165,7 +165,7 @@ def bedarf():
     write("99")
     see("% Körperfett")
     shot("5-koerperfett")
-    adb("shell", "input", "keyevent", "111")  # Tastatur zu, sonst liegt sie über dem Knopf
+    adb("shell", "input", "swipe", "540", "1100", "540", "500", "300")  # der Knopf liegt sonst unter der Tastatur
     time.sleep(1)
     tap("Speichern")
     see("Mit deinem Körperfettanteil gerechnet")

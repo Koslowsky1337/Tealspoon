@@ -256,6 +256,7 @@ fun DebugSection(vm: MainVm) {
     val finished = SelfTest.finished
     val manual = remember { mutableStateMapOf<String, String>().apply { DebugTools.MANUAL.forEach { (n, _) -> prefs.getString(n, null)?.let { put(n, it) } } } }
     var note by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf(false) }
     var wipe by remember { mutableStateOf(false) }
 
     fun share() {
@@ -275,12 +276,17 @@ fun DebugSection(vm: MainVm) {
             Txt(if (!finished) "Selbsttest läuft" else if (passed == checks.size) "Alles bestanden" else "${checks.size - passed} von ${checks.size} nicht bestanden", T.mid, C.Ink)
             Txt(if (!finished) "Prüfe: $now" else "$passed von ${checks.size} Prüfungen. Das Protokoll ist bereit zum Teilen.", T.small, C.InkSoft)
         }
-        checks.forEach { c -> Hint(c.name + if (c.detail.isEmpty()) "" else ": ${c.detail}", warn = !c.ok, icon = if (c.ok) I.Check else I.Warn) }
+        val row: @Composable (Check) -> Unit = { c -> Hint(c.name + if (c.detail.isEmpty()) "" else ": ${c.detail}", warn = !c.ok, icon = if (c.ok) I.Check else I.Warn) }
         val start = { SelfTest.start(context) }
         if (finished) {
+            // Der Teilen-Knopf steht direkt unter dem Ergebnis. Fehler sind immer zu sehen, der Rest auf Wunsch.
             MainButton("Protokoll teilen", { share() }, Modifier.fillMaxWidth())
+            checks.filter { !it.ok }.forEach { row(it) }
+            LineButton(if (details) "Einzelheiten ausblenden" else "Einzelheiten anzeigen", { details = !details }, Modifier.fillMaxWidth(), color = C.Outline)
+            if (details) checks.filter { it.ok }.forEach { row(it) }
             LineButton("Selbsttest wiederholen", start, Modifier.fillMaxWidth())
         } else {
+            checks.forEach { row(it) }
             MainButton(if (now != null) "Selbsttest läuft" else "Selbsttest starten", start, Modifier.fillMaxWidth(), enabled = now == null)
             LineButton("Protokoll teilen", { share() }, Modifier.fillMaxWidth(), color = C.Outline, enabled = now == null)
         }
