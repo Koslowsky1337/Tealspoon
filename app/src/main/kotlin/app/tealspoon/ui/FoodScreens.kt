@@ -547,7 +547,7 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
         Gap(6.dp)
         Txt("Wiege das fertige Gericht ohne Topf. So stimmen die Werte pro 100 g, auch wenn beim Kochen Wasser verdampft oder dazukommt.", T.body, C.Body)
         Gap(12.dp)
-        Field("Gewicht", w, { w = it }, Modifier.fillMaxWidth(), number = true, suffix = "g", last = true)
+        Field("Gewicht", w, { w = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = "g", last = true)
         Gap(14.dp)
         MainButton("Speichern", { vm.update(r.recipe.copy(cookedWeight = parseNumber(w)?.takeIf { it > 0 })); weighing = false }, Modifier.fillMaxWidth())
     }

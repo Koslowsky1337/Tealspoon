@@ -104,7 +104,7 @@ fun NameSheet(title: String, label: String, start: String, confirm: String, onCl
     var name by remember { mutableStateOf(start) }
     Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
     Gap(12.dp)
-    Field(label, name, { name = it.take(80) }, Modifier.fillMaxWidth(), last = true)
+    Field(label, name, { name = it.take(80) }, rememberAutoFocus().fillMaxWidth(), last = true)
     Gap(14.dp)
     MainButton(confirm, { onConfirm(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
 }

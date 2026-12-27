@@ -129,9 +129,11 @@ def bedarf():
     tap("Angaben eintragen")
     tap("Weiblich")
     tap("Größe")
+    time.sleep(1.5)
     write("168")
     tap("Speichern")
     tap("Gewicht", last=True)
+    time.sleep(1.5)
     write("64,5")
     tap("Speichern")
     tap("Geburtsdatum")
@@ -363,6 +365,11 @@ for f in FEATURES:
     crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if l.startswith("E/AndroidRuntime") or ("ANR in" in l and PKG in l)]
     if crash:
         result = "ABSTURZ: " + " | ".join(l.split("): ", 1)[-1] for l in crash[:12])
+    if result != "ok":  # alles, was beim Suchen der Ursache hilft
+        with open(f"{OUT}/{current}-log.txt", "w") as out:
+            out.write(adb("logcat", "-d", "-v", "time", "-b", "main,system,crash,events"))
+            out.write("\n\n" + adb("shell", "dumpsys", "activity", "activities")[:6000])
+            out.write("\n\n" + adb("shell", "cat", "/proc/loadavg") + adb("shell", "cat", "/proc/meminfo")[:400])
     report.append(f"{current}: {result}")
     print("ERGEBNIS", report[-1], flush=True)
 with open(f"{OUT}/bericht.txt", "w") as out:

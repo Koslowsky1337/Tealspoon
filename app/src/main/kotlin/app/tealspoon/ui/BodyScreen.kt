@@ -218,7 +218,7 @@ private fun NumberSheet(title: String, unit: String, start: Double?, range: Clos
     val v = parseNumber(text)
     Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
     Gap(12.dp)
-    Field(title, text, { text = it }, Modifier.fillMaxWidth(), number = true, suffix = unit, last = true, hint = hint,
+    Field(title, text, { text = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = unit, last = true, hint = hint,
         error = if (v != null && text.length >= 3 && v !in range) "Möglich sind ${fmt(range.start)} bis ${fmt(range.endInclusive)} $unit" else null)
     Gap(14.dp)
     MainButton("Speichern", { onSave(v!!) }, Modifier.fillMaxWidth(), enabled = v != null && v in range)
@@ -236,7 +236,7 @@ private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit
     Heading("Geburtsdatum", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
     Gap(12.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field("Tag", d, { d = digits(it, 2) }, Modifier.weight(1f), number = true)
+        Field("Tag", d, { d = digits(it, 2) }, rememberAutoFocus().weight(1f), number = true)
         Field("Monat", m, { m = digits(it, 2) }, Modifier.weight(1f), number = true)
         Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f), number = true, last = true)
     }
@@ -334,7 +334,7 @@ private fun WeightTab(vm: MainVm, body: BodyState) {
         val bad = v != null && t.length >= 2 && low != null && v < low
         Heading("Zielgewicht", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(12.dp)
-        Field("Zielgewicht", t, { t = it }, Modifier.fillMaxWidth(), number = true, suffix = "kg", last = true,
+        Field("Zielgewicht", t, { t = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = "kg", last = true,
             hint = p.heightCm?.let { "Normalgewicht bei deiner Größe: ${fmt(Science.weightAtBmi(18.5, it))} bis ${fmt(Science.weightAtBmi(24.9, it))} kg" },
             error = if (bad) "Das wäre Untergewicht. Möglich ab ${fmt(ceil(low!!))} kg." else null)
         Gap(14.dp)
