@@ -109,6 +109,7 @@ def start(activity="MainActivity"):
 def fresh(demo):
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "pm", "clear", PKG)
+    time.sleep(4)  # Android räumt die alte Aufgabe verzögert ab und beendet sonst die gerade gestartete App
     for p in ("CAMERA", "POST_NOTIFICATIONS"):
         adb("shell", "pm", "grant", PKG, "android.permission." + p)
     adb("logcat", "-c")
@@ -329,6 +330,51 @@ def backup():
     see("Linsen-Bolognese")
 
 
+def reach(label, tries=8):
+    """Scrollt, bis etwas zu sehen ist."""
+    for _ in range(tries):
+        if find(label, wait=2):
+            return
+        scroll(900)
+    raise Missing(f"nicht erreicht: {label}")
+
+
+def testbereich():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    reach("Selbsttest starten")
+    tap("Selbsttest starten")
+    time.sleep(3)
+    shot("1-laeuft")
+    ok = find("Protokoll ist bereit", exact=False, wait=60)
+    shot("2-ergebnis")
+    if not ok:
+        raise Missing("Selbsttest wird nicht fertig")
+    see("Alles bestanden")
+    tap("Protokoll teilen")
+    time.sleep(3)
+    shot("3-teilen")
+
+
+def erinnerung():
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    reach("Sport-Erinnerung in 10 Sekunden")
+    tap("Sport-Erinnerung in 10 Sekunden")
+    time.sleep(16)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(3)
+    shot("1-benachrichtigung")
+    tap("Hast du heute Sport gemacht?")
+    see("Nein, heute nicht")
+    shot("2-frage")
+    tap("Ja, eintragen")
+    see("Welche Sportart?")
+    shot("3-sportart")
+
+
 def quellen():
     fresh(demo=True)
     tap("Körper", last=True)
@@ -338,7 +384,7 @@ def quellen():
     shot("1-quellen")
 
 
-FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen]
+FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen, testbereich, erinnerung]
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

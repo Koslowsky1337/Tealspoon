@@ -115,6 +115,11 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     /** Neu erreichte Erfolge. Mehrere auf einmal kommen zusammen, damit es nur einen Hinweis gibt. */
     val newAchievements: Flow<List<Achievement>> = news.receiveAsFlow()
 
+    /** Ziel aus einer angetippten Benachrichtigung, siehe [app.tealspoon.data.Open]. */
+    val open = MutableStateFlow<String?>(null)
+    /** Auswahl in der Produktliste: 0 alle, 1 zu prüfen, 2 ohne Barcode. */
+    val productFilter = MutableStateFlow(0)
+
     val scan = MutableStateFlow(ScanUi())
     val check = MutableStateFlow(CheckUi())
 
@@ -160,6 +165,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         scanJob = viewModelScope.launch {
             val r = repo.scan(code)
             if (r is ScanResult.Saved && !r.known) viewModelScope.launch { repo.fetchImage(r.productId) }
+            DebugTools.log("Scan $code: ${r.javaClass.simpleName}")
             scan.value = ScanUi(result = r)
         }
     }
@@ -197,6 +203,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 s.changed == 1 -> "Ein Produkt hat neue Werte und wartet auf deine Prüfung."
                 else -> "${s.changed} Produkte haben neue Werte und warten auf deine Prüfung."
             }
+            DebugTools.log("Prüfung: ${s.checked} geprüft, ${s.changed} geändert, ${s.failed} ohne Antwort")
             check.value = CheckUi(message = text)
         }
     }
@@ -297,7 +304,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
 
     private fun file(done: (Boolean) -> Unit, block: suspend () -> Boolean) = viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { runCatching { block() }.getOrDefault(false) }
+        val ok = withContext(Dispatchers.IO) { runCatching { block() }.onFailure { DebugTools.log("Datei: $it") }.getOrDefault(false) }
+        DebugTools.log("Datei gespeichert oder gelesen: $ok")
         done(ok)
     }
 

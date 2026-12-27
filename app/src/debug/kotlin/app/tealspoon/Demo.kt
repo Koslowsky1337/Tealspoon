@@ -8,6 +8,7 @@ import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Pal
 import app.tealspoon.core.Sex
 import app.tealspoon.data.*
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import kotlinx.serialization.encodeToString
@@ -15,20 +16,61 @@ import kotlinx.serialization.json.Json
 
 /** Beispieldaten und Backup-Vergleich, nur in der Test-App enthalten. */
 object Demo {
-    /**
-     * Speichert ein Backup, spielt es wieder ein und vergleicht alle Daten samt Bild.
-     * Läuft in einer eigenen Datenbank im Arbeitsspeicher und rührt die echten Daten nicht an.
-     */
-    suspend fun roundtrip(context: Context): String {
+    /** Eigene Datenbank im Arbeitsspeicher. Die echten Daten bleiben unberührt. */
+    private suspend fun sandbox(context: Context, test: suspend (Repo) -> String): String {
         val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).build()
         try {
-            val repo = Repo(context, db, OpenFoodFacts("Tealspoon-Test"), "images-test")
-            fill(repo)
-            return compare(repo, File(context.cacheDir, "roundtrip.zip"))
+            return test(Repo(context, db, OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"), "images-test"))
         } finally {
             db.close()
             File(context.filesDir, "images-test").deleteRecursively()
         }
+    }
+
+    /** Speichert ein Backup, spielt es wieder ein und vergleicht alle Daten samt Bild. */
+    suspend fun roundtrip(context: Context): String = sandbox(context) { repo ->
+        fill(repo)
+        compare(repo, File(context.cacheDir, "roundtrip.zip"))
+    }
+
+    /** Schreibt das Tagebuch als Tabelle und prüft Kopfzeile, Umlaute, Dezimalkomma und Zeilenzahl. */
+    suspend fun csv(context: Context): String = sandbox(context) { repo ->
+        fill(repo)
+        val out = ByteArrayOutputStream()
+        Backup(repo).writeCsv(out, MEALS)
+        val lines = out.toByteArray().decodeToString().trimEnd().split("\r\n")
+        when {
+            !lines.first().startsWith("\uFEFFDatum;Mahlzeit;Name") -> "Kopfzeile falsch"
+            lines.size != repo.dao.allDiary().size + 1 -> "${lines.size} Zeilen statt ${repo.dao.allDiary().size + 1}"
+            lines.none { ";Frühstück;" in it && Regex(";\\d+,\\d;").containsMatchIn(it) } -> "Umlaute oder Dezimalkomma falsch"
+            lines.drop(1).any { it.count { c -> c == ';' } != 8 } -> "Spalten verrutscht"
+            else -> "ok"
+        }
+    }
+
+    /**
+     * Der ganze Ablauf der Quartalsprüfung mit einem echten Produkt aus dem Internet:
+     * veraltete Werte vor 91 Tagen, Änderung erkennen, alte Werte behalten, übernehmen, danach Ruhe.
+     */
+    suspend fun quarter(context: Context): String = sandbox(context) { repo ->
+        val saved = repo.scan("4000540000108") as? ScanResult.Saved ?: return@sandbox "Produkt nicht geladen"
+        suspend fun now() = repo.dao.product(saved.productId)!!
+        val fresh = now()
+        val past = System.currentTimeMillis() - 91 * DAY_MS
+        val old = fresh.nutrition.copy(kcal = fresh.nutrition.kcal - 20, protein = fresh.nutrition.protein - 2)
+        repo.dao.update(fresh.copy(nutrition = old, baseline = Json.encodeToString(old), checkedAt = past))
+
+        val first = repo.checkProducts(pause = {})
+        if (first.checked != 1) return@sandbox "fälliges Produkt nicht gefunden"
+        if (first.failed > 0) return@sandbox "keine Antwort aus dem Internet"
+        if (first.changed != 1 || now().pending == null) return@sandbox "Änderung nicht erkannt"
+        if (now().nutrition != old) return@sandbox "alte Werte ohne Rückfrage ersetzt"
+        repo.resolvePending(now(), take = true)
+        if (now().nutrition != fresh.nutrition || now().pending != null) return@sandbox "neue Werte nicht übernommen"
+        if (repo.checkProducts(pause = {}).checked != 0) return@sandbox "zu früh erneut geprüft"
+        repo.dao.update(now().copy(checkedAt = past))
+        if (repo.checkProducts(pause = {}).changed != 0) return@sandbox "unveränderte Werte gemeldet"
+        "ok"
     }
 
     private suspend fun compare(repo: Repo, file: File): String {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 object DebugTools {
     fun install(app: Application) = Unit
     fun started() = Unit
+    fun log(text: String) = Unit
 }
 
 @Composable

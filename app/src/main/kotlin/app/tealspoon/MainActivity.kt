@@ -1,6 +1,7 @@
 package app.tealspoon
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -42,6 +43,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -50,6 +53,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.tealspoon.core.Achievement
+import app.tealspoon.data.Notify
+import app.tealspoon.data.Open
 import app.tealspoon.ui.AchievementsScreen
 import app.tealspoon.ui.BodyScreen
 import app.tealspoon.ui.C
@@ -65,6 +70,7 @@ import app.tealspoon.ui.ReviewScreen
 import app.tealspoon.ui.ScanScreen
 import app.tealspoon.ui.ScienceScreen
 import app.tealspoon.ui.SettingsScreen
+import app.tealspoon.ui.SportQuestion
 import app.tealspoon.ui.T
 import app.tealspoon.ui.TealspoonTheme
 import app.tealspoon.ui.TodayScreen
@@ -84,7 +90,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) follow(intent)
         setContent { TealspoonTheme { Root(vm) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        follow(intent)
+    }
+
+    /** Folgt einer angetippten Benachrichtigung. Aus der App-Übersicht heraus kommt derselbe Aufruf noch einmal, der zählt nicht. */
+    private fun follow(intent: Intent?) {
+        val target = intent?.getStringExtra(Open.EXTRA) ?: return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        NotificationManagerCompat.from(this).cancel(if (target == Open.REVIEW) Notify.REVIEW_ID else Notify.SPORT_ID)
+        DebugTools.log("Benachrichtigung geöffnet: $target")
+        vm.open.value = target
     }
 
     /** Nach Mitternacht zurück auf heute, wenn die App im Hintergrund war. */
@@ -110,7 +132,16 @@ private fun Root(vm: MainVm) {
     fun fromScan(to: String) = nav.navigate(to) { popUpTo("scan") { inclusive = true } }
     fun back() { if (!nav.popBackStack()) nav.navigate("today") }
 
+    val open by vm.open.collectAsStateWithLifecycle()
+    LaunchedEffect(open) {
+        when (open) {
+            Open.SPORT, Open.SPORT_YES -> { vm.day.value = today(); go("today") }
+            Open.REVIEW -> { vm.productFilter.value = 1; go("products"); vm.open.value = null }
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(C.Ground)) {
+        if (open == Open.SPORT || open == Open.SPORT_YES) SportQuestion(vm, direct = open == Open.SPORT_YES) { vm.open.value = null }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f).then(if (route in tabs) Modifier else Modifier.navigationBarsPadding())) { Routes(vm, nav, ::go, ::fromScan, ::back) }
             NewAchievement(vm, if (route in tabs) Modifier else Modifier.navigationBarsPadding()) { go("achievements") }

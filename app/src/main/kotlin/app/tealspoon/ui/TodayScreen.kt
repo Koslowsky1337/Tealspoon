@@ -242,5 +242,22 @@ fun SportCard(vm: MainVm, body: BodyState, day: Long, onSaved: () -> Unit = {}) 
     if (sheet) SportSheet(day, body.weightOn(day), edit, { sheet = false }, { edit?.let { vm.delete(it) }; sheet = false }) { vm.saveSport(it); sheet = false; onSaved() }
 }
 
+/** Die Sportfrage als Blatt, geöffnet aus der Benachrichtigung. */
+@Composable
+fun SportQuestion(vm: MainVm, direct: Boolean, onClose: () -> Unit) {
+    val body by vm.body.collectAsStateWithLifecycle()
+    var yes by remember { mutableStateOf(direct) }
+    if (!body.loaded) return
+    val day = today()
+    if (yes) SportSheet(day, body.weightOn(day), null, onClose, onClose) { vm.saveSport(it); onClose() }
+    else Sheet(onClose) {
+        Heading("Hast du heute Sport gemacht?", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+        Gap(16.dp)
+        MainButton("Ja, eintragen", { yes = true }, Modifier.fillMaxWidth())
+        Gap(10.dp)
+        LineButton("Nein, heute nicht", { vm.answerSport(day, SportAnswer.NO); onClose() }, Modifier.fillMaxWidth(), color = C.Outline)
+    }
+}
+
 @Composable
 fun Dot(color: Color) = androidx.compose.foundation.layout.Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))

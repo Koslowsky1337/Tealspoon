@@ -26,6 +26,18 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
 
+      # Gleichbleibende Signatur für die Test-APK, damit sich Testversionen ohne Datenverlust aktualisieren lassen.
+      # Es ist der übliche Android-Testschlüssel ohne Schutzwert. Er liegt nur im Zwischenspeicher von GitHub, nicht im Repo.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: test-signatur-v1
+      - name: Testsignatur bereitstellen
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storetype PKCS12 -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256\|fingerprint"
+
       - name: Tests und Test-APK
         env:
           LIVE_API: "1"
@@ -59,4 +71,4 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk out/Tealspoon-Test.apk
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk out/Tealspoon.apk; fi
           TAG="v0.1.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 0.1.${GITHUB_RUN_NUMBER}" --notes "Automatisch gebaut. **Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** nur zum Ausprobieren."
+          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 0.1.${GITHUB_RUN_NUMBER}" --notes "Automatisch gebaut. **Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** zum Ausprobieren, mit Testbereich in den Einstellungen."

@@ -121,9 +121,9 @@ private fun rememberBls(vm: MainVm, query: String): List<BlsFood> {
 fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
     val products by vm.products.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val filter by vm.productFilter.collectAsStateWithLifecycle()
     val pending = products.count { it.pending != null }
-    LaunchedEffect(pending) { if (pending == 0 && filter == 1) filter = 0 }
+    LaunchedEffect(pending) { if (pending == 0 && filter == 1 && products.isNotEmpty()) vm.productFilter.value = 0 }
     val scroll = rememberLazyListState()
     LaunchedEffect(query, filter) { scroll.scrollToItem(0) }
     val list = products.filter {
@@ -148,9 +148,9 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
         SearchBox(query, { query = it }, "Name oder Marke")
         Gap(10.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Alle ${products.size}", filter == 0, { filter = 0 })
-            if (pending > 0) Chip("Prüfen $pending", filter == 1, { filter = 1 }, fg = C.Warn)
-            Chip("Ohne Barcode", filter == 2, { filter = 2 })
+            Chip("Alle ${products.size}", filter == 0, { vm.productFilter.value = 0 })
+            if (pending > 0) Chip("Prüfen $pending", filter == 1, { vm.productFilter.value = 1 }, fg = C.Warn)
+            Chip("Ohne Barcode", filter == 2, { vm.productFilter.value = 2 })
         }
         Gap(8.dp)
         ListHead()
