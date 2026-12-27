@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tealspoon.MEALS
 import app.tealspoon.MainVm
+import app.tealspoon.core.FoodIcons
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Portion
 import app.tealspoon.core.RecipeMath
@@ -105,7 +106,7 @@ private fun ProductRow(p: Product, vm: MainVm, onClick: () -> Unit) = FoodRow(
 
 @Composable
 private fun BlsRow(f: BlsFood, onClick: () -> Unit) = FoodRow(
-    f.name, FoodGroup.of(f.code)?.label.orEmpty(), f.nutrition, false, { Picture(null, FoodGroup.of(f.code), 44.dp, f.name) }, onClick,
+    f.name, FoodGroup.of(f.code)?.label.orEmpty(), f.nutrition, false, { Picture(null, FoodGroup.of(f.code), 44.dp, f.name, FoodIcons.of(f.name, f.code)) }, onClick,
 )
 
 /** Sucht im Bundeslebensmittelschlüssel, kurz nach dem letzten Tastendruck. */
@@ -193,7 +194,7 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
                     if (r.isNotEmpty()) item(key = "hr") { Heading("Rezepte", modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
                     items(r, key = { "r${it.recipe.id}" }) { x ->
                         val t = RecipeMath.per100(vm.portions(x), x.recipe.cookedWeight)
-                        FoodRow(x.recipe.name, "${x.recipe.portions} Portionen", Nutrition(t.kcal, t.protein), false, { Picture(null, FoodGroup.DISH_VEG, 44.dp, x.recipe.name) }) { recipe = x }
+                        FoodRow(x.recipe.name, "${x.recipe.portions} Portionen", Nutrition(t.kcal, t.protein), false, { Picture(null, FoodGroup.DISH_VEG, 44.dp, x.recipe.name, FoodIcons.of(x.recipe.name, "X") ?: "pot-of-food") }) { recipe = x }
                     }
                 }
                 if (target != "store") {

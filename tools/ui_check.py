@@ -348,7 +348,7 @@ def testbereich():
     tap("Selbsttest starten")
     time.sleep(3)
     shot("1-laeuft")
-    ok = find("Protokoll ist bereit", exact=False, wait=60)
+    ok = find("Protokoll ist bereit", exact=False, wait=240)
     shot("2-ergebnis")
     if not ok:
         raise Missing("Selbsttest wird nicht fertig")

@@ -1,9 +1,14 @@
 package app.tealspoon
 
 import android.app.Application
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
@@ -25,15 +30,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import app.tealspoon.core.FoodIcons
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sex
+import app.tealspoon.data.Bls
+import app.tealspoon.data.Notify
 import app.tealspoon.data.OffProduct
 import app.tealspoon.data.OffResult
+import app.tealspoon.data.Open
 import app.tealspoon.data.OpenFoodFacts
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
@@ -41,6 +51,7 @@ import app.tealspoon.data.SportReminder
 import app.tealspoon.ui.AskSheet
 import app.tealspoon.ui.C
 import app.tealspoon.ui.Chip
+import app.tealspoon.ui.FoodPictures
 import app.tealspoon.ui.Heading
 import app.tealspoon.ui.Hint
 import app.tealspoon.ui.I
@@ -51,15 +62,21 @@ import app.tealspoon.ui.Rule
 import app.tealspoon.ui.T
 import app.tealspoon.ui.Txt
 import app.tealspoon.ui.rememberNotificationPermission
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
 import java.io.File
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -120,14 +137,14 @@ object DebugTools {
     val MANUAL = listOf(
         "Barcode mit der Kamera" to "Eine Packung scannen, Name, Bild und Werte vergleichen.",
         "Eigenes Foto" to "Produkt öffnen, Kamerasymbol, aufnehmen oder aus der Galerie wählen.",
-        "Erinnerung antippen" to "Unten auslösen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
-        "Einkaufsliste teilen" to "Für morgen etwas planen, dann Woche und Einkaufsliste öffnen. An Notizen oder einen Chat schicken.",
-        "Backup als Datei" to "Oben speichern, einen Eintrag löschen, wieder einspielen.",
+        "Erinnerung antippen" to "Unten auslösen und die App verlassen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
+        "Einkaufsliste im Chat" to "Woche, Einkaufsliste, Liste teilen. An Notizen oder einen Chat schicken.",
+        "Backup in deiner Cloud" to "Oben speichern und von dort wieder einspielen.",
         "Tabelle in Excel" to "Oben als CSV speichern und öffnen. Umlaute und Kommas stimmen.",
     )
 
     /** Meldet jede Prüfung einzeln, damit man sieht, woran gerade gearbeitet wird. */
-    suspend fun selfTest(context: Context, vm: MainVm, onStart: (String) -> Unit, onDone: (Check) -> Unit) {
+    suspend fun selfTest(context: Context, onStart: (String) -> Unit, onDone: (Check) -> Unit) {
         suspend fun check(name: String, block: suspend () -> String) {
             withContext(Dispatchers.Main) { onStart(name) }
             val r = withContext(Dispatchers.Default) { runCatching { block() }.getOrElse { it.toString().take(160) } }
@@ -141,7 +158,7 @@ object DebugTools {
         check("Berechnungen") {
             ok(near(Science.bmi(82.0, 178.0), 25.9) && near(Science.restingMifflin(Sex.MALE, 82.0, 178.0, 34), 1767.5) && near(Science.restingCunningham(82.0, 20.0), 1787.0), "Ergebnis weicht ab")
         }
-        check("Lebensmittelliste und Suche") { ok(vm.repo.bls.search("tomaten").firstOrNull()?.name == "Tomate roh", "falscher Treffer") }
+        check("Lebensmittelliste und Suche") { ok(Bls(context).search("tomaten").firstOrNull()?.name == "Tomate roh", "falscher Treffer") }
         val api = OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)")
         var product: OffProduct? = null
         check("Produktabfrage im Internet") {
@@ -150,18 +167,81 @@ object DebugTools {
             ok(product?.nutrition != null, r.toString().take(80))
         }
         check("Produktbild laden") { ok(product?.imageUrl?.let { api.image(it) } != null, "kein Bild") }
+        check("Barcode erkennen") { ok(readBarcode("4000540000108") == "4000540000108", "nicht erkannt") }
+        check("Lebensmittelbilder") {
+            val missing = FoodIcons.names.filter { FoodPictures.get(context, it) == null }
+            if (missing.isEmpty()) "ok ${FoodIcons.names.size} Bilder" else "fehlt: $missing"
+        }
         check("Quartalsprüfung") { Demo.quarter(context.applicationContext) }
         check("Backup speichern und einspielen") { Demo.roundtrip(context.applicationContext) }
         check("Update von Version 0.1") { Demo.update(context.applicationContext) }
         check("Essensplan und Einkaufsliste") { Demo.shopping(context.applicationContext) }
         check("Tagebuch als Tabelle") { Demo.csv(context.applicationContext) }
+        check("Prüfung im Hintergrund geplant") {
+            val state = withContext(Dispatchers.IO) { WorkManager.getInstance(context).getWorkInfosForUniqueWork("check").get() }.map { it.state }
+            ok(state.any { !it.isFinished }, "nicht geplant: $state")
+        }
+        check("Benachrichtigung") {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) "ok übersprungen, in Android nicht erlaubt"
+            else {
+                Notify.show(context, 99, "Selbsttest", "Verschwindet gleich wieder.", Open.SPORT)
+                delay(800)
+                val there = manager.activeNotifications.any { it.id == 99 }
+                manager.cancel(99)
+                ok(there, "nicht angezeigt")
+            }
+        }
         check("Keine Nutzungsdaten an Google") {
             val service = ComponentName(context, "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery")
             @Suppress("DEPRECATION")
             ok(runCatching { context.packageManager.getServiceInfo(service, 0) }.isFailure, "Übertragung ist noch eingebaut")
         }
         check("Startdauer") { if (startMs in 1..10_000) "ok $startMs ms" else "$startMs ms" }
+        Tour.run(context, ::check)
+        check("Speicher") { "ok ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1_048_576} MB belegt" }
         check("Protokoll") { ok(report(context, emptyList(), emptyMap()).length > 200, "leer") }
+    }
+}
+
+/** Erzeugt einen EAN-13 als Bild und liest ihn mit derselben Erkennung wie der Scanner. */
+private suspend fun readBarcode(code: String): String? {
+    val left = listOf("0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011")
+    val parity = listOf("LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL")[code[0] - '0']
+    fun flip(s: String) = s.map { if (it == '0') '1' else '0' }.joinToString("")
+    val bits = "101" + (1..6).joinToString("") { i -> left[code[i] - '0'].let { if (parity[i - 1] == 'L') it else flip(it).reversed() } } + "01010" + (7..12).joinToString("") { flip(left[code[it] - '0']) } + "101"
+    val bmp = Bitmap.createBitmap(1200, 600, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp).apply { drawColor(Color.WHITE) }
+    val paint = Paint().apply { color = Color.BLACK }
+    bits.forEachIndexed { i, b -> if (b == '1') canvas.drawRect(220f + i * 8, 120f, 228f + i * 8, 480f, paint) }
+    val scanner = BarcodeScanning.getClient()
+    return try {
+        suspendCancellableCoroutine { c ->
+            scanner.process(InputImage.fromBitmap(bmp, 0)).addOnSuccessListener { l -> c.resume(l.firstOrNull()?.rawValue) }.addOnFailureListener { e -> c.resumeWithException(e) }
+        }
+    } finally {
+        scanner.close()
+    }
+}
+
+/** Läuft unabhängig vom Bildschirm weiter, weil der Rundgang ein eigenes Fenster öffnet. */
+object SelfTest {
+    val checks = mutableStateListOf<Check>()
+    var now by mutableStateOf<String?>(null)
+    var finished by mutableStateOf(false)
+    private val scope = MainScope()
+
+    fun start(context: Context) {
+        if (now != null) return
+        checks.clear()
+        finished = false
+        now = "Start"
+        val app = context.applicationContext
+        scope.launch {
+            DebugTools.selfTest(app, { now = it }, { checks += it })
+            now = null
+            finished = true
+        }
     }
 }
 
@@ -171,10 +251,10 @@ fun DebugSection(vm: MainVm) {
     val scope = rememberCoroutineScope()
     val permission = rememberNotificationPermission()
     val prefs = remember { context.getSharedPreferences("test", Context.MODE_PRIVATE) }
-    val checks = remember { mutableStateListOf<Check>() }
+    val checks = SelfTest.checks
+    val now = SelfTest.now
+    val finished = SelfTest.finished
     val manual = remember { mutableStateMapOf<String, String>().apply { DebugTools.MANUAL.forEach { (n, _) -> prefs.getString(n, null)?.let { put(n, it) } } } }
-    var now by remember { mutableStateOf<String?>(null) }
-    var finished by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var wipe by remember { mutableStateOf(false) }
 
@@ -188,7 +268,7 @@ fun DebugSection(vm: MainVm) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Testbereich")
-        Txt("Nur in der Test-App. Der Selbsttest rührt deine Daten nicht an.", T.body, C.Body)
+        Txt("Nur in der Test-App. Der Selbsttest bedient die App für etwa eine Minute selbst, mit Beispieldaten in einem eigenen Fenster. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
 
         val passed = checks.count { it.ok }
         if (now != null || checks.isNotEmpty()) LabelCard {
@@ -196,17 +276,7 @@ fun DebugSection(vm: MainVm) {
             Txt(if (!finished) "Prüfe: $now" else "$passed von ${checks.size} Prüfungen. Das Protokoll ist bereit zum Teilen.", T.small, C.InkSoft)
         }
         checks.forEach { c -> Hint(c.name + if (c.detail.isEmpty()) "" else ": ${c.detail}", warn = !c.ok, icon = if (c.ok) I.Check else I.Warn) }
-        val start = {
-            checks.clear()
-            finished = false
-            now = "Start"
-            scope.launch {
-                DebugTools.selfTest(context, vm, { now = it }, { checks += it })
-                now = null
-                finished = true
-            }
-            Unit
-        }
+        val start = { SelfTest.start(context) }
         if (finished) {
             MainButton("Protokoll teilen", { share() }, Modifier.fillMaxWidth())
             LineButton("Selbsttest wiederholen", start, Modifier.fillMaxWidth())

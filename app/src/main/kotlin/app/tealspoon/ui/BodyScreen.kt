@@ -100,7 +100,15 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
     val age = body.ageOn(today())
     var sheet by remember { mutableStateOf("") }
 
-    if (plan != null) PlanLabel(plan)
+    if (plan != null) PlanLabel(plan, p.waistCm?.let { w -> p.heightCm?.let { h -> Science.waistToHeight(w, h) } })
+    MeasuredPanel(vm, body)
+    if (plan != null && plan.adult && plan.goal.delta < 0 && p.proteinFactor == null) Panel {
+        Heading("Mehr Eiweiß beim Abnehmen")
+        Gap(4.dp)
+        Txt("Ab 1,3 g pro kg behältst du beim Abnehmen eher deine Muskeln. Das wären für dich ${fmt(Science.PROTEIN_WHEN_LOSING * minOf(body.currentKg ?: 0.0, Science.weightAtBmi(30.0, p.heightCm ?: 0.0)))} g am Tag statt ${fmt(plan.protein)} g.", T.body, C.Body)
+        Gap(12.dp)
+        LineButton("Eiweißziel erhöhen", { vm.saveProfile { it.copy(proteinFactor = Science.PROTEIN_WHEN_LOSING) } }, Modifier.fillMaxWidth())
+    }
     if (plan != null && !plan.adult) Hint("Die Formeln und Grenzwerte gelten für Erwachsene. Unter 18 Jahren zeigt die App deshalb kein Tagesziel. Eine Kinderärztin oder ein Kinderarzt kann den Bedarf einschätzen.", warn = true)
     if (plan == null) Hint("Trag Geschlecht, Geburtsdatum, Größe und Gewicht ein, dann berechnet die App deinen Bedarf.")
 
@@ -114,6 +122,7 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
         ValueRow("Geburtsdatum", p.birthDay?.let { "${LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("d.M.yyyy"))}, $age Jahre" }) { sheet = "birth" }
         ValueRow("Größe", p.heightCm?.let { "${fmtAmount(it)} cm" }) { sheet = "height" }
         ValueRow("Gewicht", body.currentKg?.let { "${fmt(it, 1)} kg" }) { sheet = "weight" }
+        ValueRow("Taille (freiwillig)", p.waistCm?.let { "${fmtAmount(it)} cm" }) { sheet = "waist" }
         ValueRow("Körperfett (freiwillig)", p.bodyFat?.let { "${fmt(it, 1)} %" }) { sheet = "fat" }
         ValueRow("Alltag ohne Sport", p.pal.title) { sheet = "pal" }
         ValueRow("Eiweiß", plan?.let { "${fmt(it.proteinFactor, 1)} g pro kg" } ?: "automatisch") { sheet = "protein" }
@@ -144,6 +153,7 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
         "birth" -> BirthSheet(p.birthDay, { sheet = "" }) { d -> vm.saveProfile { it.copy(birthDay = d) }; sheet = "" }
         "height" -> NumberSheet("Größe", "cm", p.heightCm, 120.0..230.0, "Gib die Größe in Zentimetern an, zum Beispiel 178.", { sheet = "" }) { v -> vm.saveProfile { it.copy(heightCm = v) }; sheet = "" }
         "weight" -> NumberSheet("Gewicht", "kg", body.currentKg, 30.0..350.0, "Am besten morgens und ohne Kleidung wiegen.", { sheet = "" }) { v -> vm.saveWeight(today(), v); sheet = "" }
+        "waist" -> NumberSheet("Taille", "cm", p.waistCm, 40.0..200.0, "Mitte zwischen unterster Rippe und Beckenknochen, knapp über dem Nabel. Normal ausatmen, dann messen.", { sheet = "" }) { v -> vm.saveProfile { it.copy(waistCm = v) }; sheet = "" }
         "fat" -> FatSheet(body, { sheet = "" }) { v -> vm.saveProfile { it.copy(bodyFat = v) }; sheet = "" }
         "pal" -> Sheet({ sheet = "" }) {
             Heading("Dein Alltag", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
@@ -156,12 +166,29 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
             Heading("Eiweiß pro kg Körpergewicht", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
             Gap(8.dp)
             Choice("Empfehlung der DGE", if ((age ?: 0) >= 65) "1,0 g pro kg ab 65 Jahren" else "0,8 g pro kg, reicht auch bei Freizeitsport", p.proteinFactor == null) { vm.saveProfile { it.copy(proteinFactor = null) }; sheet = "" }
+            Choice("1,3 g pro kg beim Abnehmen", "Hilft, Muskeln zu erhalten. Gerechnet mit deinem tatsächlichen Gewicht.", p.proteinFactor == Science.PROTEIN_WHEN_LOSING) { vm.saveProfile { it.copy(proteinFactor = Science.PROTEIN_WHEN_LOSING) }; sheet = "" }
             listOf(1.2 to "Ab 5 Stunden Training pro Woche, unterer Bereich", 1.6 to "Ab 5 Stunden Training pro Woche, mittlerer Bereich", 2.0 to "Ab 5 Stunden Training pro Woche, oberer Bereich").forEach { (f, t) ->
                 Choice("${fmt(f, 1)} g pro kg", t, p.proteinFactor == f) { vm.saveProfile { it.copy(proteinFactor = f) }; sheet = "" }
             }
             Gap(10.dp)
             Hint("Bei einer Nierenerkrankung bitte ärztlich klären, wie viel Eiweiß gut für dich ist.")
         }
+    }
+}
+
+/** Was sagen die eigenen Einträge? Erscheint erst, wenn genug Daten da sind. */
+@Composable
+private fun MeasuredPanel(vm: MainVm, body: BodyState) {
+    val diary by vm.diary.collectAsStateWithLifecycle()
+    val m = remember(diary, body.weights) {
+        Science.measuredNeed(diary.filter { !it.planned }.groupBy { it.day }.mapValues { (_, l) -> l.sumOf { it.kcal } }, body.weights.map { it.day to it.kg }, today())
+    } ?: return
+    if (body.planFor(today())?.adult != true) return
+    Panel {
+        Heading("Aus deinen Einträgen: etwa ${fmt(kotlin.math.round(m.need / 50) * 50)} kcal")
+        Gap(4.dp)
+        val change = if (kotlin.math.abs(m.kgPerWeek) < 0.05) "dein Gewicht gehalten" else "${fmt(kotlin.math.abs(m.kgPerWeek), 1)} kg pro Woche ${if (m.kgPerWeek < 0) "abgenommen" else "zugenommen"}"
+        Txt("In den letzten vier Wochen hast du im Schnitt ${fmt(m.eaten)} kcal gegessen und $change. Daraus ergibt sich dein Verbrauch samt Sport. Fehlende Einträge machen den Wert zu niedrig.", T.body, C.Body)
     }
 }
 
@@ -174,7 +201,7 @@ fun goalText(plan: EnergyPlan): String = when {
 }
 
 @Composable
-fun PlanLabel(plan: EnergyPlan) = LabelCard {
+fun PlanLabel(plan: EnergyPlan, waistRatio: Double? = null) = LabelCard {
     if (plan.adult) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
             Txt("Tagesziel", T.h2, C.Ink, Modifier.padding(bottom = 5.dp))
@@ -187,13 +214,16 @@ fun PlanLabel(plan: EnergyPlan) = LabelCard {
         if (plan.sport > 0) LabelRow("Sport heute", "+ ${fmt(plan.sport)} kcal")
         if (plan.goal != Goal.KEEP) LabelRow(plan.goal.title, "${if (plan.goal.delta > 0) "+" else "−"} ${fmt(kotlin.math.abs(plan.goal.delta))} kcal")
     }
+    val waist = waistRatio?.takeIf { plan.adult }?.let { Science.waistClass(it, plan.bmi) }
     LabelRow("BMI", if (plan.adult) "${fmt(plan.bmi, 1)}, ${plan.bmiClass.label}" else fmt(plan.bmi, 1))
+    if (waist != null) LabelRow("Taille zu Größe", "${fmt(waistRatio, 2)}, ${waist.label}")
     if (plan.adult) {
         Rule(C.LabelLine)
         Gap(8.dp)
         val method = if (plan.usedBodyFat) "Mit deinem Körperfettanteil gerechnet." else "Aus Alter, Größe und Gewicht geschätzt. Genauer wird es mit dem Körperfettanteil."
         Txt("$method Bei einzelnen Menschen kann er um mehr als 10 % abweichen.", T.small, C.InkSoft)
-        if (plan.bmiClass != BmiClass.NORMAL) Txt("Der BMI unterscheidet nicht zwischen Muskeln und Fett.", T.small, C.InkSoft)
+        if (waist != null) Txt("Faustregel: Die Taille sollte weniger als die Hälfte der Größe messen.", T.small, C.InkSoft)
+        else if (plan.bmiClass != BmiClass.NORMAL) Txt("Der BMI unterscheidet nicht zwischen Muskeln und Fett. Mit deiner Taille wird das Bild vollständiger.", T.small, C.InkSoft)
     }
 }
 

@@ -2,6 +2,7 @@ package app.tealspoon.core
 
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Alle Berechnungen der App an einer Stelle, jede mit ihrer Quelle.
@@ -35,6 +36,20 @@ object Science {
         bmi < 35.0 -> BmiClass.OBESE_1
         bmi < 40.0 -> BmiClass.OBESE_2
         else -> BmiClass.OBESE_3
+    }
+
+    /**
+     * Taillenumfang geteilt durch Größe, beides in cm. Erfasst Bauchfett, das der BMI nicht sieht.
+     * Grenzen nach NICE NG246 (2025), für Erwachsene mit einem BMI unter 35. Die Lancet-Kommission zu Adipositas (2025)
+     * empfiehlt, den BMI immer um so ein Maß zu ergänzen.
+     */
+    fun waistToHeight(waistCm: Double, heightCm: Double): Double = waistCm / heightCm
+
+    fun waistClass(ratio: Double, bmi: Double): WaistClass? = when {
+        bmi >= 35.0 || ratio < 0.4 -> null
+        ratio < 0.5 -> WaistClass.HEALTHY
+        ratio < 0.6 -> WaistClass.INCREASED
+        else -> WaistClass.HIGH
     }
 
     // ---------- Ruheenergieverbrauch ----------
@@ -93,6 +108,44 @@ object Science {
     fun proteinReferenceWeight(weightKg: Double, heightCm: Double): Double =
         if (bmi(weightKg, heightCm) >= 25.0) weightAtBmi(22.0, heightCm) else weightKg
 
+    /**
+     * Eiweiß beim Abnehmen: Eine Auswertung randomisierter Studien (Clin Nutr ESPEN 2024;63:417-426) fand bei Erwachsenen mit
+     * Übergewicht Vorteile für die Muskeln ab 1,3 g pro kg und mehr Verlust unter 1,0 g. Bezugsgröße ist dort das tatsächliche
+     * Gewicht. Die Deckelung auf das Gewicht bei BMI 30 ist eine Vorsichtsgrenze der App.
+     */
+    const val PROTEIN_WHEN_LOSING = 1.3
+
+    // ---------- Gegenprobe und eigene Daten ----------
+
+    /**
+     * Gesamtverbrauch nach den Gleichungen der US-Akademien (National Academies, Dietary Reference Intakes for Energy, 2023, Tabelle 5-5),
+     * abgeleitet aus Messungen mit doppelt markiertem Wasser. Nur zum Vergleich mit Grundumsatz x PAL. Typischer Fehler 339 (Männer) und 246 kcal (Frauen).
+     */
+    fun totalNationalAcademies(sex: Sex, age: Int, heightCm: Double, weightKg: Double, pal: Double): Double {
+        val c = when {
+            pal < 1.53 -> if (sex == Sex.MALE) listOf(753.07, 6.50, 14.10) else listOf(584.90, 5.72, 11.71)
+            pal < 1.68 -> if (sex == Sex.MALE) listOf(581.47, 8.30, 14.94) else listOf(575.77, 6.60, 12.14)
+            pal < 1.85 -> if (sex == Sex.MALE) listOf(1004.82, 6.52, 15.91) else listOf(710.25, 6.54, 12.34)
+            else -> if (sex == Sex.MALE) listOf(-517.88, 15.61, 19.11) else listOf(511.83, 9.07, 12.56)
+        }
+        return c[0] - (if (sex == Sex.MALE) 10.83 else 7.01) * age + c[1] * heightCm + c[2] * weightKg
+    }
+
+    /**
+     * Verbrauch aus den eigenen Daten der letzten vier Wochen: gegessene Energie minus Energie der Gewichtsänderung.
+     * 1 kg entspricht dabei rund 7.700 kcal (Hall KD, Int J Obes 2008;32:573-576). Das Prinzip ist an Messungen geprüft
+     * (Sanghvi A et al., Am J Clin Nutr 2015;102:353-358). Erst ab 21 Tagen mit Einträgen und 4 Messungen über 3 Wochen.
+     */
+    fun measuredNeed(kcalByDay: Map<Long, Double>, weights: List<Pair<Long, Double>>, today: Long): MeasuredNeed? {
+        val window = today - 28 until today
+        val days = kcalByDay.filterKeys { it in window }.values
+        val w = weights.filter { it.first in today - 28..today }
+        if (days.size < 21 || w.size < 4 || w.maxOf { it.first } - w.minOf { it.first } < 21) return null
+        val pace = trendKgPerWeek(w, 28) ?: return null
+        val eaten = days.average()
+        return MeasuredNeed(eaten, pace, eaten - pace / 7.0 * 7700.0).takeIf { it.need in 1000.0..6000.0 }
+    }
+
     // ---------- Sport ----------
 
     /**
@@ -125,7 +178,7 @@ object Science {
         val target = max(wanted, resting)
 
         val factor = input.proteinFactor ?: proteinFactorDge(age)
-        val proteinWeight = proteinReferenceWeight(weight, height)
+        val proteinWeight = if (factor == PROTEIN_WHEN_LOSING) min(weight, weightAtBmi(30.0, height)) else proteinReferenceWeight(weight, height)
         return EnergyPlan(
             adult = adult,
             bmi = bmi,
@@ -204,6 +257,11 @@ object Science {
 }
 
 enum class Sex { MALE, FEMALE }
+
+enum class WaistClass(val label: String) { HEALTHY("im grünen Bereich"), INCREASED("erhöht"), HIGH("stark erhöht") }
+
+/** Im Schnitt gegessen, Gewichtsänderung in kg pro Woche und der Verbrauch, der dazu passt. */
+data class MeasuredNeed(val eaten: Double, val kgPerWeek: Double, val need: Double)
 
 enum class BmiClass(val label: String) {
     UNDER("Untergewicht"),

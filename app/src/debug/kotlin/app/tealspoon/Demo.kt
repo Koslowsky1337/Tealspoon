@@ -8,6 +8,8 @@ import app.tealspoon.core.Aisle
 import app.tealspoon.core.Goal
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Pal
+import app.tealspoon.core.Portion
+import app.tealspoon.core.RecipeMath
 import app.tealspoon.core.Sex
 import app.tealspoon.core.Shopping
 import app.tealspoon.data.*
@@ -21,7 +23,7 @@ import kotlinx.serialization.json.Json
 /** Beispieldaten und Backup-Vergleich, nur in der Test-App enthalten. */
 object Demo {
     /** Eigene Datenbank im Arbeitsspeicher. Die echten Daten bleiben unberührt. */
-    private suspend fun sandbox(context: Context, test: suspend (Repo) -> String): String {
+    suspend fun sandbox(context: Context, test: suspend (Repo) -> String): String {
         val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).build()
         try {
             return test(Repo(context, db, OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"), "images-test"))
@@ -188,18 +190,25 @@ object Demo {
             fun of(v: Double?) = v?.let { g / 100 * it }
             dao.insert(DiaryEntry(day = day, meal = meal, productId = id, name = p.name, amount = g, unit = "g", kcal = g / 100 * n.kcal, protein = g / 100 * n.protein, fat = g / 100 * (n.fat ?: 0.0), carbs = g / 100 * (n.carbs ?: 0.0), createdAt = now, planned = planned, satFat = of(n.satFat), sugar = of(n.sugar), fiber = of(n.fiber), salt = of(n.salt)))
         }
+        val portion = RecipeMath.perPortion(dao.allItems().filter { it.recipeId == recipe }.map { Portion(it.amount, dao.product(it.productId)!!.nutrition) }, 4)
+        suspend fun cooked(day: Long, meal: Int, planned: Boolean) = dao.insert(
+            DiaryEntry(
+                day = day, meal = meal, recipeId = recipe, name = "Linsen-Bolognese", amount = 1.0, unit = "Portion", kcal = portion.kcal, protein = portion.protein, fat = portion.fat, carbs = portion.carbs,
+                createdAt = now, planned = planned, satFat = portion.satFat, sugar = portion.sugar, fiber = portion.fiber, salt = portion.salt,
+            ),
+        )
         for (d in 0L..8L) {
             eat(t - d, 0, oats, 60.0)
             eat(t - d, 0, skyr, 200.0)
             eat(t - d, 0, banana, 120.0)
-            dao.insert(DiaryEntry(day = t - d, meal = 1, recipeId = recipe, name = "Linsen-Bolognese", amount = 1.0, unit = "Portion", kcal = 713.0, protein = 34.9, fat = 14.0, carbs = 100.0, createdAt = now))
+            cooked(t - d, 1, false)
             eat(t - d, 3, bar, 45.0, planned = d == 0L)
         }
         for (d in 1L..3L) {
             eat(t + d, 0, oats, 60.0, true)
             eat(t + d, 0, skyr, 200.0, true)
             eat(t + d, 0, banana, 120.0, true)
-            dao.insert(DiaryEntry(day = t + d, meal = 2, recipeId = recipe, name = "Linsen-Bolognese", amount = 1.0, unit = "Portion", kcal = 713.0, protein = 34.9, fat = 14.0, carbs = 100.0, createdAt = now, planned = true))
+            cooked(t + d, 2, true)
         }
         listOf(1L to "NO", 2L to "YES", 3L to "NO", 4L to "YES", 5L to "LATER", 6L to "YES", 9L to "YES", 11L to "NO", 13L to "YES", 16L to "YES").forEach { (d, a) ->
             dao.upsert(SportDay(t - d, a))

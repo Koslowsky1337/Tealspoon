@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import app.tealspoon.core.Aisle
 import app.tealspoon.core.Goal
+import app.tealspoon.core.Intake
+import app.tealspoon.core.Nutrient
 import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Pal
 import app.tealspoon.core.Sex
@@ -96,7 +98,15 @@ data class DiaryEntry(
     val sugar: Double? = null,
     val fiber: Double? = null,
     val salt: Double? = null,
-)
+) {
+    fun item() = Intake.Item(
+        name, kcal,
+        mapOf(
+            Nutrient.PROTEIN to protein, Nutrient.FAT to fat, Nutrient.CARBS to carbs,
+            Nutrient.SAT_FAT to satFat, Nutrient.SUGAR to sugar, Nutrient.FIBER to fiber, Nutrient.SALT to salt,
+        ),
+    )
+}
 
 @Serializable
 @Entity(tableName = "weight")
@@ -143,6 +153,8 @@ data class Profile(
     /** Tag, an dem die Angaben zuletzt bestätigt wurden, und Abstand bis zur nächsten Nachfrage. */
     val confirmedAt: Long = 0,
     val checkWeeks: Int = 3,
+    /** Taillenumfang, freiwillig. Ergänzt den BMI. */
+    val waistCm: Double? = null,
 )
 
 @Serializable

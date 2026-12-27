@@ -134,7 +134,7 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
         when (view) {
             0 -> DayView(vm, day, diary, body, go)
             1 -> WeekView(vm, range, diary, body, ::openDay, go)
-            else -> MonthView(range, diary, body, ::openDay)
+            else -> MonthView(range, diary, body, ::openDay, go)
         }
     }
     if (picking) DateDialog(day, last, { picking = false }) { vm.day.value = it; picking = false }
@@ -172,7 +172,7 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
         }
     } else {
         DayLabel(eaten, planned, plan.target, plan.sport, future)
-        ProteinRow(if (future) "Eiweiß geplant" else "Eiweiß", shown.sumOf { it.protein }, plan.protein)
+        NutrientGrid(remember(diary, body, day) { nutrientState(day..day, diary, body) }) { go("nutrients") }
     }
 
     if (!future) SportCard(vm, body, day)
@@ -202,7 +202,10 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
     if (future && planned.isNotEmpty()) LineButton("Einkaufsliste", { go("shopping/2") }, Modifier.fillMaxWidth())
 
     val streak = Achievements.currentStreak(stats.diaryDays, today())
-    if (day == today() && streak >= 2) Hint("$streak Tage in Folge eingetragen.", icon = I.Flame)
+    if (day == today()) {
+        LessonCard(diary, body)
+        if (streak >= 2) Hint("$streak Tage in Folge eingetragen.", icon = I.Flame)
+    }
 
     if (copying) CopySheet(day, entries.size, { copying = false }) { vm.copyDay(day, it); copying = false }
     editing?.let { e ->
@@ -241,15 +244,6 @@ private fun EntryRow(e: DiaryEntry, canTick: Boolean, tick: () -> Unit, open: ()
             }
         }
     }
-}
-
-@Composable
-private fun ProteinRow(label: String, value: Double, goal: Double) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Txt(label, T.strong)
-        Row { Txt("${fmt(value)} g", T.strong); Txt(" von ${fmt(goal)} g", T.body, C.Soft) }
-    }
-    Bar((value / goal).toFloat(), C.Leaf)
 }
 
 /** Alle paar Wochen: Stimmen Gewicht, Alltag und Ziel noch? */
@@ -363,9 +357,7 @@ private fun WeekView(vm: MainVm, range: LongRange, diary: List<DiaryEntry>, body
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { days.forEach { DayColumn(it, scale, Modifier.weight(1f)) { openDay(it.day) } } }
         if (!future) { Gap(10.dp); Txt(averageText(o), T.small, C.InkSoft) }
     }
-    val protein = o.protein
-    val goal = o.proteinGoal
-    if (!future && protein != null && goal != null) ProteinRow("Eiweiß am Tag", protein, goal)
+    if (o.averageDays > 0 || days.any { it.planned > 0 }) NutrientGrid(remember(range, diary, body) { nutrientState(range, diary, body) }) { go("nutrients") }
 
     if (!future) Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -441,7 +433,7 @@ private fun Numbers(main: Color, soft: Color, vararg items: Pair<String, String>
 }
 
 @Composable
-private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState, openDay: (Long) -> Unit) {
+private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState, openDay: (Long) -> Unit, go: (String) -> Unit) {
     val days = rememberDays(range, diary, body)
     val o = remember(days) { Overview(days, today()) }
     val past = days.count { it.day <= today() }
@@ -472,12 +464,11 @@ private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState
             Rule(C.LabelLine)
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Txt("Kalorien am Tag", T.body, C.Ink, Modifier.weight(1f)); Txt(fmt(o.kcal!!) + (o.target?.let { " von ${fmt(it)}" } ?: ""), T.strong, C.Ink) }
             Rule(C.LabelLine)
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Txt("Eiweiß am Tag", T.body, C.Ink, Modifier.weight(1f)); Txt("${fmt(o.protein!!)}${o.proteinGoal?.let { " von ${fmt(it)}" } ?: ""} g", T.strong, C.Ink) }
-            Rule(C.LabelLine)
         }
         Gap(8.dp)
         Txt(averageText(o), T.small, C.InkSoft)
     }
+    if (o.averageDays > 0) NutrientGrid(remember(range, diary, body) { nutrientState(range, diary, body) }) { go("nutrients") }
 }
 
 /** Die tägliche Frage nach dem Sport: Ja, Nein, Später. */

@@ -114,4 +114,39 @@ class ScienceTest {
         near(16.0, Science.weeksToTarget(82.0, 78.0, -0.25)!!)
         assertNull(Science.weeksToTarget(82.0, 78.0, 0.2))
     }
+
+    @Test fun waistToHeightFollowsNice() {
+        assertEquals(0.5, Science.waistToHeight(89.0, 178.0), 1e-9)
+        assertEquals(WaistClass.HEALTHY, Science.waistClass(0.49, 24.0)); assertEquals(WaistClass.INCREASED, Science.waistClass(0.5, 27.0)); assertEquals(WaistClass.HIGH, Science.waistClass(0.6, 31.0))
+        assertNull(Science.waistClass(0.55, 36.0)); assertNull(Science.waistClass(0.38, 19.0))
+    }
+
+    /** Beispiel von Hand: 753,07 - 10,83 x 34 + 6,50 x 178 + 14,10 x 82 = 2698,05. */
+    @Test fun nationalAcademies2023() {
+        assertEquals(2698.05, Science.totalNationalAcademies(Sex.MALE, 34, 178.0, 82.0, 1.4), 0.01)
+        assertEquals(575.77 - 7.01 * 45 + 6.60 * 165 + 12.14 * 68, Science.totalNationalAcademies(Sex.FEMALE, 45, 165.0, 68.0, 1.6), 0.01)
+    }
+
+    /** Grundumsatz x PAL liegt für übliche Körpermaße innerhalb von 15 % der neuen Gleichungen. */
+    @Test fun ourNeedAgreesWithTheNewEquations() {
+        for (sex in Sex.entries) for (age in listOf(25, 40, 60)) for (h in listOf(165.0, 180.0)) for (bmi in listOf(21.0, 25.0, 30.0)) for (pal in listOf(1.4, 1.6, 1.8)) {
+            val w = Science.weightAtBmi(bmi, h)
+            val ours = Science.restingMifflin(sex, w, h, age) * pal
+            val new = Science.totalNationalAcademies(sex, age, h, w, pal)
+            assertTrue("$sex $age $h $bmi $pal: $ours / $new", ours / new in 0.85..1.15)
+        }
+    }
+
+    @Test fun needFromOwnData() {
+        val eaten = (1L..28L).associate { 100L - it to 2300.0 }
+        val losing = listOf(72L to 83.0, 79L to 82.5, 86L to 82.0, 93L to 81.5, 100L to 81.0)
+        assertEquals(2850.0, Science.measuredNeed(eaten, losing, 100)!!.need, 0.5) // 0,5 kg pro Woche = 550 kcal am Tag
+        assertNull(Science.measuredNeed(eaten.filterKeys { it > 90 }, losing, 100)); assertNull(Science.measuredNeed(eaten, losing.take(3), 100))
+    }
+
+    @Test fun moreProteinWhileLosing() {
+        val p = Science.plan(PlanInput(Sex.MALE, 34, 178.0, 82.0, goal = Goal.LOSE, proteinFactor = 1.3))!!
+        assertEquals(106.6, p.protein, 0.01)
+        assertEquals(1.3 * Science.weightAtBmi(30.0, 178.0), Science.plan(PlanInput(Sex.MALE, 34, 178.0, 130.0, proteinFactor = 1.3))!!.protein, 0.01)
+    }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.tealspoon.core.FoodIcons
 import app.tealspoon.core.Nutrition
 import app.tealspoon.data.FoodGroup
 import app.tealspoon.data.Product
@@ -225,12 +227,14 @@ fun Stepper(text: String, onLess: () -> Unit, onMore: () -> Unit, less: String, 
     }
 }
 
-/** Bild eines Produkts, sonst das Symbol seiner Lebensmittelgruppe. */
+/** Foto eines Produkts, sonst ein passendes Bildchen, sonst das Symbol seiner Lebensmittelgruppe. */
 @Composable
-fun Thumb(p: Product, dir: File, size: Dp = 44.dp) = Picture(p.imageFile?.let { File(dir, it) }, FoodGroup.of(p.blsCode), size, p.name)
+fun Thumb(p: Product, dir: File, size: Dp = 44.dp) = Picture(p.imageFile?.let { File(dir, it) }, FoodGroup.of(p.blsCode), size, p.name, FoodIcons.of(p.name, p.blsCode))
 
 @Composable
-fun Picture(file: File?, group: FoodGroup?, size: Dp, name: String, bg: Color = C.Raised) {
+fun Picture(file: File?, group: FoodGroup?, size: Dp, name: String, icon: String? = null, bg: Color = C.Raised) {
+    val context = LocalContext.current
+    val drawn = remember(icon) { icon?.let { FoodPictures.get(context, it) } }
     val bmp by produceState<ImageBitmap?>(null, file?.path) {
         value = if (file == null) null else withContext(Dispatchers.IO) {
             val o = BitmapFactory.Options().apply { inSampleSize = if (size > 100.dp) 1 else 4 }
@@ -240,6 +244,7 @@ fun Picture(file: File?, group: FoodGroup?, size: Dp, name: String, bg: Color = 
     Box(Modifier.size(size).clip(Corner).background(if (bmp != null) Color.White else bg), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) Image(b, contentDescription = "Bild von $name", modifier = Modifier.size(size), contentScale = ContentScale.Fit)
+        else if (drawn != null) Image(drawn, contentDescription = null, modifier = Modifier.size(size * .72f))
         else Icon(group?.let(I::group) ?: I.Box, contentDescription = null, tint = C.Soft, modifier = Modifier.size(size * .58f))
     }
 }

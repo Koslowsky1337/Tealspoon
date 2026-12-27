@@ -34,6 +34,8 @@ import app.tealspoon.BuildConfig
 import app.tealspoon.DebugSection
 import app.tealspoon.MainVm
 import app.tealspoon.core.Achievements
+import app.tealspoon.core.Science
+import app.tealspoon.today
 import java.time.LocalDate
 
 private fun groupIcon(group: String): ImageVector = when (group) {
@@ -140,14 +142,18 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
 private data class Src(val title: String, val text: String, val source: String, val url: String)
 
 private val sources = listOf(
-    Src("BMI", "Gewicht in kg geteilt durch die Größe in m zum Quadrat. Einteilung der WHO für Erwachsene.", "S3-Leitlinie Adipositas, AWMF 050-001, 2024", "https://register.awmf.org/de/leitlinien/detail/050-001"),
-    Src("Grundumsatz ohne Körperfettanteil", "Männer: 10 × kg + 6,25 × cm − 5 × Alter + 5. Frauen: dasselbe mit − 161 statt + 5. In einer Übersichtsarbeit von 2005 die zuverlässigste von vier verbreiteten Formeln.", "Mifflin, St Jeor u. a., Am J Clin Nutr 1990; Frankenfield u. a., J Am Diet Assoc 2005", "https://pubmed.ncbi.nlm.nih.gov/2305711/"),
+    Src("BMI", "Gewicht in kg geteilt durch die Größe in m zum Quadrat. Einteilung der WHO für Erwachsene. Er dient zur groben Orientierung und unterscheidet nicht zwischen Muskeln und Fett.", "S3-Leitlinie Adipositas, AWMF 050-001, 2024", "https://register.awmf.org/de/leitlinien/detail/050-001"),
+    Src("Taille zu Größe", "Taillenumfang geteilt durch Größe. 0,4 bis 0,49 ist im grünen Bereich, ab 0,5 steigt das Risiko, ab 0,6 deutlich. Gilt bei einem BMI unter 35. Fachleute empfehlen seit 2025, den BMI immer um so ein Maß zu ergänzen.", "NICE NG246, 2025; Lancet-Kommission Adipositas, 2025", "https://pubmed.ncbi.nlm.nih.gov/39824205/"),
+    Src("Grundumsatz ohne Körperfettanteil", "Männer: 10 × kg + 6,25 × cm − 5 × Alter + 5. Frauen: dasselbe mit − 161 statt + 5. In einer Übersichtsarbeit von 2005 die zuverlässigste von vier verbreiteten Formeln. Neuere Vergleiche bis 2025 bestätigen das.", "Mifflin, St Jeor u. a., Am J Clin Nutr 1990; Frankenfield u. a., J Am Diet Assoc 2005", "https://pubmed.ncbi.nlm.nih.gov/2305711/"),
     Src("Grundumsatz mit Körperfettanteil", "370 + 21,6 × fettfreie Masse in kg.", "Cunningham, Am J Clin Nutr 1991", "https://doi.org/10.1093/ajcn/54.6.963"),
     Src("Körperfett mit Maßband", "Aus Hals, Bauch oder Taille, Hüfte und Größe. Standardfehler bei Männern 3,5 Prozentpunkte.", "Hodgdon und Beckett, Naval Health Research Center, 1984", "https://apps.dtic.mil/sti/pdfs/ADA143890.pdf"),
     Src("Bedarf im Alltag", "Grundumsatz mal PAL-Wert: 1,2 fast nur liegen, 1,4 sitzen, 1,6 sitzen und gehen, 1,8 stehen und gehen, 2,2 schwere Arbeit. Sport zählt die App extra, damit nichts doppelt zählt.", "Deutsche Gesellschaft für Ernährung, Referenzwerte Energie", "https://www.dge.de/gesunde-ernaehrung/faq/energiezufuhr/"),
     Src("Sport", "(MET − 1) × kg × Stunden. Der abgezogene Teil ist der Ruheverbrauch, der schon im Bedarf steckt. Die MET-Werte gelten für 19 bis 59 Jahre und sind Durchschnittswerte.", "2024 Adult Compendium of Physical Activities, Herrmann u. a., J Sport Health Sci 2024", "https://pacompendium.com/"),
     Src("Aktive Minuten", "Empfohlen sind 150 bis 300 Minuten mäßige oder 75 bis 150 Minuten anstrengende Ausdauer pro Woche, dazu Krafttraining an mindestens zwei Tagen. Mäßig heißt 3 bis unter 6 MET, ab 6 MET zählt die App doppelt.", "WHO guidelines on physical activity and sedentary behaviour, 2020", "https://www.who.int/publications/i/item/9789240015128"),
-    Src("Eiweiß", "0,8 g pro kg, ab 65 Jahren 1,0 g. Bei Übergewicht zählt das Gewicht, das einem BMI von 22 entspricht. Für Training ab 5 Stunden pro Woche 1,2 bis 2,0 g.", "Deutsche Gesellschaft für Ernährung, FAQ Protein 2021 und Positionspapier Proteinzufuhr im Sport 2020", "https://www.dge.de/fileadmin/dok/gesunde-ernaehrung/faq/DGE-FAQ-Protein-2021.pdf"),
+    Src("Eiweiß", "0,8 g pro kg, ab 65 Jahren 1,0 g. Bei Übergewicht zählt das Gewicht, das einem BMI von 22 entspricht. Für Training ab 5 Stunden pro Woche 1,2 bis 2,0 g. Die DGE hat den Wert im Januar 2026 bestätigt, die USA empfehlen seitdem 1,2 bis 1,6 g.", "Deutsche Gesellschaft für Ernährung, FAQ Protein 2021 und Positionspapier Proteinzufuhr im Sport 2020", "https://www.dge.de/fileadmin/dok/gesunde-ernaehrung/faq/DGE-FAQ-Protein-2021.pdf"),
+    Src("Eiweiß beim Abnehmen", "Auf Wunsch 1,3 g pro kg tatsächliches Gewicht. Eine Auswertung kontrollierter Studien fand ab dieser Menge Vorteile für die Muskeln und unter 1,0 g mehr Muskelverlust. Über BMI 30 rechnet die App mit dem Gewicht bei BMI 30.", "Clinical Nutrition ESPEN 63, 2024", "https://pubmed.ncbi.nlm.nih.gov/39002131/"),
+    Src("Verbrauch aus deinen Einträgen", "Gegessene Kalorien minus Energie der Gewichtsänderung, mit 7.700 kcal pro kg. Erscheint unter Körper ab 21 Tagen mit Einträgen und vier Messungen in vier Wochen. Das Prinzip ist an Messungen geprüft, setzt aber vollständige Einträge voraus.", "Hall, Int J Obes 2008; Sanghvi u. a., Am J Clin Nutr 2015", "https://doi.org/10.3945/ajcn.115.111070"),
+    Src("Nährstoffe", "Fett höchstens 30 %, gesättigte Fette höchstens 10 % und Kohlenhydrate etwa 50 % der Energie, mindestens 30 g Ballaststoffe, höchstens 6 g Salz.", "DGE/ÖGE-Referenzwerte, 3. Auflage 2025; WHO 2023", "https://www.dge.de/gesunde-ernaehrung/faq/referenzwerte/"),
     Src("Abnehmen", "500 kcal unter dem Bedarf. Die Leitlinie nennt 500 bis 600 kcal oder ein persönlich festgelegtes Defizit. Nie unter dem Grundumsatz: Das ist eine Vorsichtsgrenze der App, kein Studienwert.", "S3-Leitlinie Adipositas, AWMF 050-001, 2024", "https://register.awmf.org/de/leitlinien/detail/050-001"),
     Src("Prüfung der Nährwerte", "Brennwert = 4 × Eiweiß + 4 × Kohlenhydrate + 9 × Fett + 2 × Ballaststoffe. Weicht die Packung stark ab, zeigt die App einen Hinweis.", "EU-Verordnung 1169/2011, Anhang XIV", "https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32011R1169"),
     Src("Gewichtsverlauf", "Ausgleichsgerade durch deine eigenen Messungen der letzten sechs Wochen. Keine Faustformel wie 7.000 kcal pro Kilo.", "Methode der kleinsten Quadrate", ""),
@@ -155,15 +161,31 @@ private val sources = listOf(
 
 private val data = listOf(
     Src("Gescannte Produkte", "Daten unter der Open Database License, Bilder unter CC BY-SA. Freiwillige pflegen die Angaben, Fehler sind möglich.", "Open Food Facts", "https://world.openfoodfacts.org"),
-    Src("Allgemeine Lebensmittel", "7.140 Lebensmittel und Gerichte. Bilder gibt es dort nicht, die App zeigt Symbole.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
+    Src("Allgemeine Lebensmittel", "7.140 Lebensmittel und Gerichte. Fotos gibt es dort nicht, die App zeigt passende Bildchen.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
 )
 
 @Composable
-fun ScienceScreen(back: () -> Unit) {
+fun ScienceScreen(vm: MainVm, back: () -> Unit) {
+    val body by vm.body.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         TopLine("So wird gerechnet", back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Txt("Alle Werte sind Schätzungen für gesunde Erwachsene. Der tatsächliche Grundumsatz weicht bei etwa jedem vierten Menschen um mehr als 10 % ab. In Schwangerschaft und Stillzeit und bei Krankheiten gelten andere Werte, frag dann bitte deine Ärztin oder deinen Arzt.", T.body, C.Body)
+            val plan = body.planFor(today())
+            val sex = body.profile.sex
+            val age = body.ageOn(today())
+            val height = body.profile.heightCm
+            val kg = body.currentKg
+            if (plan != null && plan.adult && sex != null && age != null && height != null && kg != null) {
+                val other = Science.totalNationalAcademies(sex, age, height, kg, body.profile.pal.factor)
+                val percent = (other / plan.everyday - 1) * 100
+                LabelCard {
+                    Txt("Gegenprobe mit deinen Werten", T.h2, C.Ink)
+                    Gap(4.dp)
+                    Txt("Tealspoon: ${fmt(plan.everyday)} kcal im Alltag. US-Formel von 2023: ${fmt(other)} kcal, " + (if (kotlin.math.abs(percent) < 1) "praktisch gleich." else "${fmt(kotlin.math.abs(percent))} % ${if (percent > 0) "mehr" else "weniger"}.") +
+                        " Unterschiede bis etwa 15 % sind bei solchen Formeln normal. Am meisten sagt dir dein Gewichtsverlauf.", T.body, C.Ink)
+                }
+            }
             sources.forEach { Source(it) }
         }
     }
@@ -182,6 +204,7 @@ private val parts = listOf(
     Part("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains s.r.o. und Mitwirkende", "Apache License 2.0", APACHE),
     Part("Guava ListenableFuture", "The Guava Authors", "Apache License 2.0", APACHE),
     Part("ML Kit Barcode Scanning", "Google. Die Erkennung läuft nur auf dem Gerät.", "ML Kit Terms of Service", url = "https://developers.google.com/ml-kit/terms"),
+    Part("Fluent Emoji, die Lebensmittelbilder", "Microsoft Corporation", "MIT License", "licenses/fluent-emoji-mit.txt"),
     Part("Barlow", "The Barlow Project Authors", "SIL Open Font License 1.1", OFL),
 )
 
@@ -228,13 +251,10 @@ fun LicensesScreen(back: () -> Unit) {
 
 @Composable
 private fun Source(s: Src) {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Heading(s.title)
         Txt(s.text, T.body, C.Body)
         if (s.url.isEmpty()) Txt(s.source, T.small, C.Soft)
-        else Txt(s.source, T.small, C.Teal, Modifier.clip(Corner).clickable(onClickLabel = "Quelle öffnen") {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, s.url.toUri())) }
-        }.padding(vertical = 6.dp))
+        else SourceLink(s.source, s.url)
     }
 }

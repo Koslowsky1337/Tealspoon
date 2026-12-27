@@ -97,7 +97,7 @@ interface AppDao {
         Product::class, Recipe::class, RecipeItem::class, DiaryEntry::class, WeightEntry::class,
         SportDay::class, SportEntry::class, Profile::class, Unlocked::class, Counter::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
@@ -105,7 +105,12 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun open(context: Context, name: String = "tealspoon.db"): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2).build()
+            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2, TO_3).build()
+
+        /** Version 3: Taillenumfang. */
+        val TO_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `profile` ADD COLUMN `waistCm` REAL")
+        }
 
         /** Version 2: Essensplan, Abteilungen, Einrichtung und Nachfrage. Vorhandene Daten bleiben unverändert. */
         val TO_2 = object : Migration(1, 2) {

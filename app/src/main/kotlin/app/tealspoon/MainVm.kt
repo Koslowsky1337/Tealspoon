@@ -28,6 +28,7 @@ import app.tealspoon.data.Profile
 import app.tealspoon.data.Recipe
 import app.tealspoon.data.RecipeItem
 import app.tealspoon.data.RecipeWithItems
+import app.tealspoon.data.Repo
 import app.tealspoon.data.ScanResult
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
@@ -116,9 +117,12 @@ data class ScanUi(val busy: Boolean = false, val result: ScanResult? = null)
 data class CheckUi(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val message: String? = null)
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
-class MainVm(app: Application) : AndroidViewModel(app) {
+class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, null)
+
     private val tealspoon = app as TealspoonApp
-    val repo = tealspoon.repo
+    /** Der Selbsttest der Test-App übergibt hier eine eigene Datenbank. */
+    val repo = other ?: tealspoon.repo
     private val dao = repo.dao
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.Eagerly, initial)

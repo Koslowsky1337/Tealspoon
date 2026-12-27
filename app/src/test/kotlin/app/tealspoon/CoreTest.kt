@@ -115,3 +115,26 @@ class OverviewTest {
         assertEquals(3.5, t.sugar!!, 1e-9); assertEquals(0.25, t.salt!!, 1e-9); assertNull(t.fiber)
     }
 }
+
+class NutrientTest {
+    @Test fun goalsForTwoThousandKcal() {
+        fun g(n: Nutrient) = n.goal(2000.0, 56.0)
+        assertEquals(66.7, g(Nutrient.FAT)!!, 0.05); assertEquals(22.2, g(Nutrient.SAT_FAT)!!, 0.05); assertEquals(250.0, g(Nutrient.CARBS)!!, 0.0)
+        assertEquals(30.0, g(Nutrient.FIBER)!!, 0.0); assertEquals(6.0, g(Nutrient.SALT)!!, 0.0); assertEquals(56.0, g(Nutrient.PROTEIN)!!, 0.0); assertNull(g(Nutrient.SUGAR))
+        assertTrue(Nutrient.SALT.over(7.0, 6.0)); assertFalse(Nutrient.SALT.over(6.1, 6.0)); assertFalse(Nutrient.FIBER.over(60.0, 30.0))
+    }
+
+    @Test fun missingValuesAreMarked() {
+        val a = Intake.Item("Brot", 200.0, mapOf(Nutrient.SALT to 1.0)); val b = Intake.Item("Unbekannt", 50.0, mapOf(Nutrient.SALT to null)); val c = Intake.Item("Brot", 200.0, mapOf(Nutrient.SALT to 0.5))
+        assertEquals(Amount(1.5, true), Intake.sum(listOf(a, b, c), Nutrient.SALT)); assertEquals(Amount(1.5, false), Intake.sum(listOf(a, c), Nutrient.SALT))
+        assertEquals(listOf("Brot" to 1.5), Intake.top(listOf(a, b, c), Nutrient.SALT))
+    }
+
+    @Test fun lessonsFitTheWeek() {
+        assertEquals(emptyList<Lesson>(), Lessons.personal(WeekFacts(fiber = 31.0, salt = 5.0, satFatShare = 0.09, activeMinutes = 200)))
+        assertEquals(listOf("fiber", "salt", "satfat", "move"), Lessons.personal(WeekFacts(15.0, 9.0, 0.15, 0)).map { it.id })
+        val ids = (20000L until 20012L).map { Lessons.of(it, WeekFacts()).id }
+        assertEquals(12, ids.toSet().size)
+        assertEquals("fiber", Lessons.of(20000, WeekFacts(fiber = 10.0)).id)
+    }
+}

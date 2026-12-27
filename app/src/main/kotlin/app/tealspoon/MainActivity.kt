@@ -63,6 +63,7 @@ import app.tealspoon.ui.Corner
 import app.tealspoon.ui.EditProductScreen
 import app.tealspoon.ui.I
 import app.tealspoon.ui.LicensesScreen
+import app.tealspoon.ui.NutrientScreen
 import app.tealspoon.ui.PickScreen
 import app.tealspoon.ui.ProductScreen
 import app.tealspoon.ui.ProductsScreen
@@ -123,7 +124,7 @@ class MainActivity : ComponentActivity() {
 private val tabs = listOf("today", "products", "recipes", "body")
 
 @Composable
-private fun Root(vm: MainVm) {
+internal fun Root(vm: MainVm) {
     LaunchedEffect(Unit) { DebugTools.started() }
     val setup by vm.setup.collectAsStateWithLifecycle()
     if (setup) {
@@ -186,7 +187,8 @@ private fun Routes(vm: MainVm, nav: NavHostController, go: (String) -> Unit, fro
         ) { PickScreen(vm, it.arguments!!.getString("target")!!, it.arguments!!.getLong("a"), it.arguments!!.getInt("b"), back, go) }
         composable("achievements") { AchievementsScreen(vm, back) }
         composable("settings") { SettingsScreen(vm, back, go) }
-        composable("science") { ScienceScreen(back) }
+        composable("science") { ScienceScreen(vm, back) }
+        composable("nutrients") { NutrientScreen(vm, back) }
         composable("licenses") { LicensesScreen(back) }
         composable("shopping/{range}", listOf(navArgument("range") { type = NavType.IntType })) { ShoppingScreen(vm, it.arguments!!.getInt("range"), back, go) }
     }
