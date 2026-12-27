@@ -283,6 +283,20 @@ def erfolge():
     shot("2-unten")
 
 
+def backup_daten():
+    """Speichern, einspielen, vergleichen: ohne den Dateiwähler von Android."""
+    fresh(demo=True)
+    adb("shell", "am", "start", "-n", f"{PKG}/app.tealspoon.DemoActivity", "--ez", "roundtrip", "true")
+    for _ in range(20):
+        time.sleep(1.5)
+        hit = re.search(r"ROUNDTRIP (.*)", adb("logcat", "-d", "-s", "Tealspoon"))
+        if hit:
+            if hit.group(1).strip() != "ok":
+                raise Missing(hit.group(1).strip())
+            return
+    raise Missing("keine Antwort vom Backup-Vergleich")
+
+
 def backup():
     fresh(demo=True)
     tap("Körper", last=True)
@@ -299,10 +313,13 @@ def backup():
     tap("Datei wählen")
     time.sleep(3)
     shot("4-auswahl")
-    tap("Tealspoon-Backup", exact=False)
-    p = find("Tealspoon-Backup", exact=False, wait=3)
-    if p:  # in der Kachelansicht öffnet erst ein Tipp auf das Vorschaubild
-        adb("shell", "input", "tap", str(p[0]), str(p[1] - 300))
+    for attempt in range(5):  # der Dateiwähler lädt nach, dabei verrutschen die Kacheln
+        p = find("Tealspoon-Backup", exact=False, wait=6)
+        if not p:
+            break
+        y = p[1] - (150 if attempt % 2 else 0)
+        adb("shell", "input", "swipe", str(p[0]), str(y), str(p[0]), str(y), "130")
+        time.sleep(4)
     see("Backup eingespielt", wait=20)
     shot("5-eingespielt")
     back()
@@ -319,7 +336,7 @@ def quellen():
     shot("1-quellen")
 
 
-FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen]
+FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup_daten, backup, quellen]
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.
@@ -343,7 +360,7 @@ for f in FEATURES:
         result = "ok"
     except Missing as e:
         result = str(e)
-    crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if l.startswith("E/AndroidRuntime")]
+    crash = [l for l in adb("logcat", "-d", "-v", "brief").splitlines() if l.startswith("E/AndroidRuntime") or ("ANR in" in l and PKG in l)]
     if crash:
         result = "ABSTURZ: " + " | ".join(l.split("): ", 1)[-1] for l in crash[:12])
     report.append(f"{current}: {result}")

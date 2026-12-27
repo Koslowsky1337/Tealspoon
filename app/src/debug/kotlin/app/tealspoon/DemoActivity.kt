@@ -1,7 +1,9 @@
 package app.tealspoon
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import app.tealspoon.core.Goal
@@ -9,8 +11,11 @@ import app.tealspoon.core.Nutrition
 import app.tealspoon.core.Pal
 import app.tealspoon.core.Sex
 import app.tealspoon.data.*
+import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -20,10 +25,33 @@ class DemoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
             val repo = (application as TealspoonApp).repo
-            if (repo.dao.allProducts().isEmpty() && repo.dao.profileNow() == null) fill(repo)
+            withContext(Dispatchers.Default) {
+                if (repo.dao.allProducts().isEmpty() && repo.dao.profileNow() == null) fill(repo)
+                if (intent.getBooleanExtra("roundtrip", false)) Log.i("Tealspoon", "ROUNDTRIP " + roundtrip(repo))
+            }
             startActivity(Intent(this@DemoActivity, MainActivity::class.java))
             finish()
         }
+    }
+
+    /** Speichert ein Backup, spielt es wieder ein und vergleicht alle Daten samt Bild. */
+    private suspend fun roundtrip(repo: Repo): String {
+        val dao = repo.dao
+        val product = dao.allProducts().first()
+        repo.setImage(product.id, Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888))
+        suspend fun all() = listOf(dao.profileNow(), dao.allProducts(), dao.allRecipes(), dao.allItems(), dao.allDiary(), dao.allWeights(), dao.allSportDays(), dao.allSportEntries())
+        val before = all()
+        val file = File(cacheDir, "roundtrip.zip")
+        Backup(repo).write(file.outputStream())
+        dao.upsert(Profile(heightCm = 150.0))
+        dao.allDiary().forEach { dao.delete(it) }
+        repo.imageDir.listFiles()?.forEach { it.delete() }
+        if (Backup(repo).read("kein Backup".byteInputStream())) return "fehler: fremde Datei angenommen"
+        if (dao.allProducts().isEmpty()) return "fehler: fremde Datei hat Daten gelöscht"
+        if (!Backup(repo).read(file.inputStream())) return "fehler: Backup nicht gelesen"
+        if (all() != before) return "fehler: Daten weichen ab"
+        val image = dao.product(product.id)?.imageFile ?: return "fehler: Bildname fehlt"
+        return if (File(repo.imageDir, image).length() > 0) "ok" else "fehler: Bild fehlt"
     }
 
     private suspend fun fill(repo: Repo) {
