@@ -133,7 +133,7 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
         if (day == today() && streak >= 2) Hint("$streak Tage in Folge eingetragen.", icon = I.Flame)
     }
 
-    if (picking) DateDialog(day, today() + 7, typing = false, { picking = false }) { vm.day.value = it; picking = false }
+    if (picking) DateDialog(day, today() + 7, { picking = false }) { vm.day.value = it; picking = false }
     editing?.let { e ->
         val per = if (e.amount > 0) 1.0 / e.amount else 0.0
         AmountSheet(

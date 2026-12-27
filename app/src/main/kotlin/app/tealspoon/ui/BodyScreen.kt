@@ -141,7 +141,7 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
     LineButton("So wird gerechnet", { go("science") }, Modifier.fillMaxWidth())
 
     when (sheet) {
-        "birth" -> DateDialog(p.birthDay, today(), typing = true, { sheet = "" }) { d -> vm.saveProfile { it.copy(birthDay = d) }; sheet = "" }
+        "birth" -> BirthSheet(p.birthDay, { sheet = "" }) { d -> vm.saveProfile { it.copy(birthDay = d) }; sheet = "" }
         "height" -> NumberSheet("Größe", "cm", p.heightCm, 120.0..230.0, "Gib die Größe in Zentimetern an, zum Beispiel 178.", { sheet = "" }) { v -> vm.saveProfile { it.copy(heightCm = v) }; sheet = "" }
         "weight" -> NumberSheet("Gewicht", "kg", body.currentKg, 30.0..350.0, "Am besten morgens und ohne Kleidung wiegen.", { sheet = "" }) { v -> vm.saveWeight(today(), v); sheet = "" }
         "fat" -> FatSheet(body, { sheet = "" }) { v -> vm.saveProfile { it.copy(bodyFat = v) }; sheet = "" }
@@ -222,6 +222,27 @@ private fun NumberSheet(title: String, unit: String, start: Double?, range: Clos
         error = if (v != null && text.length >= 3 && v !in range) "Möglich sind ${fmt(range.start)} bis ${fmt(range.endInclusive)} $unit" else null)
     Gap(14.dp)
     MainButton("Speichern", { onSave(v!!) }, Modifier.fillMaxWidth(), enabled = v != null && v in range)
+}
+
+@Composable
+private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit) = Sheet(onClose) {
+    val old = start?.let { LocalDate.ofEpochDay(it) }
+    var d by remember { mutableStateOf(old?.dayOfMonth?.toString() ?: "") }
+    var m by remember { mutableStateOf(old?.monthValue?.toString() ?: "") }
+    var y by remember { mutableStateOf(old?.year?.toString() ?: "") }
+    fun digits(v: String, max: Int) = v.filter { it.isDigit() }.take(max)
+    val date = runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
+        ?.takeIf { it.year >= 1905 && it.toEpochDay() <= today() }
+    Heading("Geburtsdatum", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+    Gap(12.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Field("Tag", d, { d = digits(it, 2) }, Modifier.weight(1f), number = true)
+        Field("Monat", m, { m = digits(it, 2) }, Modifier.weight(1f), number = true)
+        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f), number = true, last = true)
+    }
+    if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
+    Gap(14.dp)
+    MainButton("Speichern", { onSave(date!!.toEpochDay()) }, Modifier.fillMaxWidth(), enabled = date != null)
 }
 
 /** Körperfett direkt eingeben oder aus Umfängen schätzen. */

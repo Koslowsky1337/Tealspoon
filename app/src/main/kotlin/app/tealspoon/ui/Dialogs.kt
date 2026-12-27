@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
@@ -109,10 +108,9 @@ fun NameSheet(title: String, label: String, start: String, confirm: String, onCl
 }
 
 @Composable
-fun DateDialog(start: Long?, max: Long, typing: Boolean, onClose: () -> Unit, onPick: (Long) -> Unit) {
+fun DateDialog(start: Long?, max: Long, onClose: () -> Unit, onPick: (Long) -> Unit) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = start?.times(DAY),
-        initialDisplayMode = if (typing) DisplayMode.Input else DisplayMode.Picker,
         yearRange = 1910..java.time.LocalDate.ofEpochDay(max).year,
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= max * DAY
@@ -124,7 +122,7 @@ fun DateDialog(start: Long?, max: Long, typing: Boolean, onClose: () -> Unit, on
             MainButton("Übernehmen", { state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY)) } }, Modifier.padding(end = 12.dp, bottom = 12.dp), enabled = state.selectedDateMillis != null)
         },
         dismissButton = { LineButton("Abbrechen", onClose, Modifier.padding(bottom = 12.dp), color = C.Outline) },
-    ) { DatePicker(state) }
+    ) { DatePicker(state, showModeToggle = false) }
 }
 
 /** Sport eintragen: Sportart, Dauer, Kalorien. Geschätzt nach MET oder selbst eingetragen. */

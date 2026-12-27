@@ -22,7 +22,10 @@ class Missing(Exception):
 
 
 def adb(*a, binary=False):
-    r = subprocess.run(["adb", *a], capture_output=True, timeout=120)
+    try:
+        r = subprocess.run(["adb", *a], capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return b"" if binary else ""
     return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
 
@@ -91,7 +94,7 @@ def scroll(d=1100):
 
 
 def start(activity="MainActivity"):
-    adb("shell", "am", "start", "-W", "-n", f"{PKG}/app.tealspoon.{activity}")
+    adb("shell", "am", "start", "-n", f"{PKG}/app.tealspoon.{activity}")
     time.sleep(2.5)
 
 
@@ -124,11 +127,14 @@ def bedarf():
     write("64,5")
     tap("Speichern")
     tap("Geburtsdatum")
+    tap("Tag")
+    write("14")
+    tap("Monat")
+    write("5")
+    tap("Jahr")
+    write("1990")
     shot("2-datum")
-    tap("Datum", exact=False, wait=5)
-    write("14051990")
-    shot("3-datum-getippt")
-    tap("Übernehmen")
+    tap("Speichern")
     see("Tagesziel")
     see("Normalgewicht")
     shot("4-ergebnis")
