@@ -1,13 +1,8 @@
 name: Oberfläche prüfen
 
-# Prüft die Test-App auf einem Emulator, ein Feature nach dem anderen, und sammelt Screenshots.
+# Prüft die Test-App auf Emulatoren. Jede Gruppe läuft für sich und meldet ihr eigenes Ergebnis.
 on:
   workflow_dispatch:
-    inputs:
-      features:
-        description: 'Nur diese Features, zum Beispiel: scannen sport (leer = alle)'
-        required: false
-        default: ''
   push:
     branches: [ui-check]
 
@@ -19,9 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ui:
+  build:
+    name: Test-App bauen
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -29,14 +25,37 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 1
+
+  ui:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: koerper, name: Bedarf und Gewicht, features: bedarf gewicht }
+          - { id: vorrat, name: Scannen und Vorrat, features: scannen ohne_barcode pruefung }
+          - { id: alltag, name: "Tagebuch, Rezepte, Sport", features: tagebuch rezepte sport sport_nein_spaeter }
+          - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Platz schaffen und KVM freigeben
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-          df -h / | tail -1
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: ./gradlew assembleDebug --console=plain
-      - name: Durchlauf
+      - name: Prüfen
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -47,15 +66,13 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
-          script: python3 tools/ui_check.py app/build/outputs/apk/debug/app-debug.apk screens $FEATURES
-        env:
-          FEATURES: ${{ inputs.features }}
+          script: python3 tools/ui_check.py app-debug.apk screens ${{ matrix.features }}
       - name: Screenshots ablegen
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ -d screens ] || exit 0
-          (cd screens && zip -q -r ../screenshots.zip .)
-          gh release view screenshots >/dev/null 2>&1 || gh release create screenshots --prerelease --title "Screenshots vom letzten Durchlauf" --notes "Automatisch erzeugt, mit erfundenen Beispieldaten."
-          gh release upload screenshots screenshots.zip --clobber
+          (cd screens && zip -q -r "../${{ matrix.id }}.zip" .)
+          gh release view screenshots >/dev/null 2>&1 || gh release create screenshots --prerelease --title "Screenshots vom letzten Durchlauf" --notes "Automatisch erzeugt, mit erfundenen Beispieldaten." || true
+          gh release upload screenshots "${{ matrix.id }}.zip" --clobber

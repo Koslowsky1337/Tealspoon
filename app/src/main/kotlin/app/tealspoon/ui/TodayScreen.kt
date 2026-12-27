@@ -211,7 +211,7 @@ fun SportCard(vm: MainVm, body: BodyState, day: Long, onSaved: () -> Unit = {}) 
                 Icon(I.Run, null, tint = C.Teal, modifier = Modifier.size(24.dp))
                 Heading(if (now) "Hast du heute Sport gemacht?" else "Hast du an dem Tag Sport gemacht?", modifier = Modifier.weight(1f))
             }
-            if (answer == SportAnswer.LATER) { Gap(4.dp); Txt(if (now) "Du wolltest es später eintragen. Um 20 Uhr kommt eine Erinnerung." else "Noch offen.", T.small, C.Soft) }
+            if (answer == SportAnswer.LATER) { Gap(4.dp); Txt(if (now) "Du wolltest es später eintragen. Du bekommst heute Abend eine Erinnerung." else "Noch offen.", T.small, C.Soft) }
             Gap(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MainButton("Ja", { edit = null; sheet = true }, Modifier.weight(1f))

@@ -111,9 +111,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     ) { (products, recipes), diary, body, counters -> buildStats(products, recipes, diary, body, counters) }
         .flowOn(Dispatchers.Default).state(Stats())
 
-    private val news = Channel<Achievement>(Channel.BUFFERED)
-    /** Neu erreichte Erfolge, für den Hinweis am unteren Rand. */
-    val newAchievements: Flow<Achievement> = news.receiveAsFlow()
+    private val news = Channel<List<Achievement>>(Channel.BUFFERED)
+    /** Neu erreichte Erfolge. Mehrere auf einmal kommen zusammen, damit es nur einen Hinweis gibt. */
+    val newAchievements: Flow<List<Achievement>> = news.receiveAsFlow()
 
     val scan = MutableStateFlow(ScanUi())
     val check = MutableStateFlow(CheckUi())
@@ -124,9 +124,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             stats.debounce(400).collect { s ->
-                Achievements.all.filter { it.progress(s) >= it.goal }.forEach { a ->
-                    if (dao.insert(Unlocked(a.id, System.currentTimeMillis())) != -1L) news.send(a)
-                }
+                val fresh = Achievements.all.filter { it.progress(s) >= it.goal && dao.insert(Unlocked(it.id, System.currentTimeMillis())) != -1L }
+                if (fresh.isNotEmpty()) news.send(fresh)
             }
         }
     }

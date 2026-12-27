@@ -148,7 +148,6 @@ def bedarf():
     write("99")
     see("% Körperfett")
     shot("5-koerperfett")
-    adb("shell", "input", "keyevent", "111")
     tap("Speichern")
     see("Mit deinem Körperfettanteil gerechnet")
     scroll()
@@ -220,6 +219,8 @@ def pruefung():
     see("Wenn du die neuen Werte nimmst")
     shot("1-vergleich")
     tap("Neue Werte übernehmen")
+    tap("Name oder Marke")
+    write("vollkorn")
     see("354", exact=True)
     shot("2-uebernommen")
 
@@ -253,10 +254,21 @@ def sport():
     shot("5-tag")
 
 
+def sport_nein_spaeter():
+    fresh(demo=True)
+    tap("Später")
+    see("heute Abend eine Erinnerung")
+    shot("1-spaeter")
+    tap("Nein")
+    see("Kein Sport")
+    shot("2-nein")
+
+
 def erfolge():
     fresh(demo=True)
+    see("neue Erfolge", wait=5)
+    shot("0-hinweis")
     close_hint()
-    time.sleep(25)
     tap("Erfolge")
     see("Dranbleiben")
     shot("1-oben")
@@ -297,7 +309,7 @@ def quellen():
     shot("1-quellen")
 
 
-FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, erfolge, backup, quellen]
+FEATURES = [bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen]
 
 print(adb("install", "-r", "-g", APK))
 wanted = sys.argv[3:]

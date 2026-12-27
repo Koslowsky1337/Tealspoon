@@ -112,9 +112,9 @@ private fun Root(vm: MainVm) {
     Box(Modifier.fillMaxSize().background(C.Ground)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f).then(if (route in tabs) Modifier else Modifier.navigationBarsPadding())) { Routes(vm, nav, ::go, ::fromScan, ::back) }
+            NewAchievement(vm, if (route in tabs) Modifier else Modifier.navigationBarsPadding()) { go("achievements") }
             if (route in tabs) NavBar(route, ::go)
         }
-        NewAchievement(vm) { go("achievements") }
     }
 }
 
@@ -175,28 +175,31 @@ private fun RowScope.NavItem(label: String, icon: ImageVector, on: Boolean, onCl
     }
 }
 
-/** Kurzer Hinweis am oberen Rand, wenn ein Erfolg erreicht ist. */
+/** Kurzer Hinweis über der Leiste. Er schiebt den Inhalt hoch und verdeckt keine Knöpfe. */
 @Composable
-private fun NewAchievement(vm: MainVm, open: () -> Unit) {
-    var shown by remember { mutableStateOf<Achievement?>(null) }
+private fun NewAchievement(vm: MainVm, modifier: Modifier, open: () -> Unit) {
+    var shown by remember { mutableStateOf<List<Achievement>>(emptyList()) }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        vm.newAchievements.collect { a ->
-            shown = a
+        vm.newAchievements.collect { list ->
+            shown = list
             visible = true
-            delay(4_000)
+            delay(4_500)
             visible = false
             delay(400)
         }
     }
     AnimatedVisibility(visible, Modifier.fillMaxWidth()) {
-        val a = shown ?: return@AnimatedVisibility
+        val first = shown.firstOrNull() ?: return@AnimatedVisibility
         Row(
-            Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().clip(Corner).background(C.Leaf).clickable { visible = false; open() }.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(Corner).background(C.Leaf).clickable { visible = false; open() }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(I.Trophy, null, tint = C.Ink, modifier = Modifier.size(28.dp))
-            Column(Modifier.weight(1f)) { Txt("Erfolg: ${a.title}", T.strong, C.Ink); Txt(a.text, T.small, C.Ink) }
+            Column(Modifier.weight(1f)) {
+                Txt(if (shown.size == 1) "Erfolg: ${first.title}" else "${shown.size} neue Erfolge", T.strong, C.Ink)
+                Txt(if (shown.size == 1) first.text else shown.joinToString(", ") { it.title }, T.small, C.Ink, maxLines = 1)
+            }
         }
     }
 }

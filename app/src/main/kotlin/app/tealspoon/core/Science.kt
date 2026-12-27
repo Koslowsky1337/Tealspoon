@@ -208,7 +208,7 @@ enum class Sex { MALE, FEMALE }
 enum class BmiClass(val label: String) {
     UNDER("Untergewicht"),
     NORMAL("Normalgewicht"),
-    PRE_OBESE("Präadipositas"),
+    PRE_OBESE("Übergewicht"),
     OBESE_1("Adipositas Grad I"),
     OBESE_2("Adipositas Grad II"),
     OBESE_3("Adipositas Grad III"),
