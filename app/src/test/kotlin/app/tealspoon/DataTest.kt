@@ -40,9 +40,13 @@ class DataTest {
         fun first(q: String) = Bls.search(foods, q, 5).map { it.name }
         assertEquals("Banane roh", first("banane").first())
         assertEquals("Apfel roh", first("Apfel").first())
-        assertTrue(first("haferflocken").toString(), first("haferflocken").any { it == "Hafer Flocken" })
-        assertTrue(first("möhre roh").isNotEmpty())
-        println("Suche: " + listOf("ei", "reis", "hähnchen", "kartoffel", "milch").associateWith { first(it) })
+        assertEquals("Hafer Flocken", first("haferflocken").first())
+        assertEquals("Hühnerei roh", first("Ei").first())
+        assertEquals("Reis poliert, roh", first("reis").first())
+        assertEquals("Karotte/Möhre, roh", first("möhre roh").first())
+        assertEquals("Broccoli roh", first("brokkoli").first())
+        assertTrue(first("Tomaten").first().startsWith("Tomate"))
+        assertTrue(first("xyzxyz").isEmpty())
     }
 
     @Test fun csvIsSafe() {
