@@ -472,7 +472,9 @@ def lizenzen():
     tap("Lizenzen und Datenquellen")
     see("Koslowsky")
     shot("3-lizenzen")
+    scroll()
     tap("SIL Open Font License 1.1")
+    see("The Barlow Project Authors")
     shot("4-text")
 
 

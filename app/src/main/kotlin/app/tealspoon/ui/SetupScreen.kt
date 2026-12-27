@@ -8,10 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -56,7 +58,7 @@ fun SetupScreen(vm: MainVm) {
             if (step > 0) {
                 RoundButton(I.Back, "Zurück", ::back)
                 Bar(step / LAST.toFloat(), C.Teal, Modifier.weight(1f), height = 8.dp)
-            } else GapW(1.dp)
+            } else Spacer(Modifier.weight(1f))
             if (step < LAST) Txt("Überspringen", T.button, C.Soft, Modifier.clip(Corner).clickable { vm.finishSetup() }.padding(12.dp))
         }
         key(step) {
@@ -98,7 +100,7 @@ private fun Welcome(vm: MainVm, next: () -> Unit) {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.readBackup(uri) { ok -> message = if (ok) "Backup eingespielt. Ein paar Angaben fehlen noch." else "Diese Datei ist kein Tealspoon-Backup." }
     }
-    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(168.dp))
+    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(200.dp).offset(x = (-56).dp).padding(top = 4.dp))
     Question("Willkommen bei Tealspoon", "Mit ein paar Angaben berechnet die App deinen Tagesbedarf. Das dauert etwa eine Minute. Alles bleibt auf deinem Gerät.")
     Gap(4.dp)
     MainButton("Einrichten", next, Modifier.fillMaxWidth())

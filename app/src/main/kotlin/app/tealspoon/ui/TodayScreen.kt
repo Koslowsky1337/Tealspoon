@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +68,6 @@ fun dayTitle(day: Long): String = when (day - today()) {
 }
 
 private val monthName = DateTimeFormatter.ofPattern("MMMM", Locale.GERMANY)
-private val monthYear = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY)
 
 fun monthOf(day: Long): LongRange = LocalDate.ofEpochDay(day).withDayOfMonth(1).let { it.toEpochDay() until it.plusMonths(1).toEpochDay() }
 
@@ -96,6 +96,8 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     val last = today() + PLAN_DAYS
     BackHandler(day != today() || view != 0) { vm.showToday() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(view) { scroll.scrollTo(0) }
 
     fun step(n: Int) {
         vm.day.value = when (view) {
@@ -110,11 +112,11 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
     }
     val range = when (view) { 0 -> day..day; 1 -> Periods.week(day); else -> monthOf(day) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.weight(1f).clip(Corner).clickable(onClickLabel = "Datum wählen") { picking = true }) {
                 Heading(when (view) { 0 -> dayTitle(day); 1 -> weekTitle(day); else -> date(day).format(monthName) }, T.h1)
-                Txt(when (view) { 0 -> date(day).format(dayLong); 1 -> rangeText(range.first, range.last); else -> date(day).format(monthYear) }, T.body, C.Soft)
+                Txt(when (view) { 0 -> date(day).format(dayLong); 1 -> rangeText(range.first, range.last); else -> "${date(day).year}" }, T.body, C.Soft)
             }
             RoundButton(I.Trophy, "Erfolge", { go("achievements") })
             RoundButton(I.Settings, "Einstellungen", { go("settings") })
