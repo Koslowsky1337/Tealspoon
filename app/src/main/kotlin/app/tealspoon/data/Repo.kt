@@ -24,11 +24,11 @@ sealed interface ScanResult {
     data class Failed(val barcode: String, val offline: Boolean) : ScanResult
 }
 
-class Repo(private val context: Context, val db: AppDb, private val off: OpenFoodFacts) {
+class Repo(private val context: Context, val db: AppDb, private val off: OpenFoodFacts, imageFolder: String = "images") {
     val dao = db.dao()
     val bls = Bls(context)
     private val json = Json { ignoreUnknownKeys = true }
-    val imageDir = File(context.filesDir, "images").apply { mkdirs() }
+    val imageDir = File(context.filesDir, imageFolder).apply { mkdirs() }
 
     // ---------- Scannen ----------
 

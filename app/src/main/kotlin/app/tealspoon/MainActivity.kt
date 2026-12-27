@@ -97,6 +97,7 @@ private val tabs = listOf("today", "products", "recipes", "body")
 
 @Composable
 private fun Root(vm: MainVm) {
+    LaunchedEffect(Unit) { DebugTools.started() }
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route?.substringBefore('/')?.substringBefore('?') ?: "today"

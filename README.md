@@ -7,7 +7,7 @@ Kalorien- und Eiweiß-Tracker für Android. Produkte scannen, Rezepte zusammenst
 1. Auf dem Handy unter **Releases** die neueste Version öffnen und die APK laden.
 2. Datei öffnen und die Installation aus dieser Quelle erlauben.
 
-`Tealspoon-Test.apk` ist nur zum Ausprobieren: Jede Version hat eine andere Signatur, vor einem Update muss sie deinstalliert werden, und dabei gehen die Daten verloren (vorher Backup speichern). Für den Alltag ist `Tealspoon.apk` gedacht. Die entsteht, sobald der eigene Signaturschlüssel eingerichtet ist.
+`Tealspoon-Test.apk` ist nur zum Ausprobieren und hat unter **Körper → Einstellungen** einen Testbereich mit Selbsttest, Beispieldaten und Protokoll. Jede Version hat eine andere Signatur, vor einem Update muss sie deinstalliert werden, und dabei gehen die Daten verloren (vorher Backup speichern). Für den Alltag ist `Tealspoon.apk` gedacht. Die entsteht, sobald der eigene Signaturschlüssel eingerichtet ist.
 
 ## Signaturschlüssel einrichten (einmalig)
 

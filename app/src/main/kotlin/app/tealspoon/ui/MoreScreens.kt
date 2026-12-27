@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tealspoon.BuildConfig
+import app.tealspoon.DebugSection
 import app.tealspoon.MainVm
 import app.tealspoon.core.Achievements
 import java.time.LocalDate
@@ -115,6 +116,7 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
                 if (check.running) Txt("Das dauert etwa 5 Sekunden pro Produkt. Lass die App solange offen.", T.small, C.Soft)
                 check.message?.let { Hint(it) }
             }
+            DebugSection(vm)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Über Tealspoon")
                 LineButton("So wird gerechnet", { go("science") }, Modifier.fillMaxWidth(), color = C.Outline)

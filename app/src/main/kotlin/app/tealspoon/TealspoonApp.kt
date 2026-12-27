@@ -13,6 +13,7 @@ class TealspoonApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DebugTools.install(this)
         CheckWorker.schedule(this)
     }
 }
