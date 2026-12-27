@@ -1,6 +1,7 @@
 name: Oberfläche prüfen
 
 # Prüft die Test-App auf Emulatoren. Jede Gruppe läuft für sich und meldet ihr eigenes Ergebnis.
+# Steht in der Commit-Nachricht zum Beispiel [nur rest], läuft nur diese Gruppe.
 on:
   workflow_dispatch:
   push:
@@ -51,11 +52,13 @@ jobs:
         with:
           name: apk
       - name: Platz schaffen und KVM freigeben
+        if: ${{ !contains(github.event.head_commit.message, '[nur ') || contains(github.event.head_commit.message, format('[nur {0}]', matrix.id)) }}
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Prüfen
+        if: ${{ !contains(github.event.head_commit.message, '[nur ') || contains(github.event.head_commit.message, format('[nur {0}]', matrix.id)) }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

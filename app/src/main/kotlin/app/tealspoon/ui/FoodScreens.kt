@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -123,6 +124,8 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val pending = products.count { it.pending != null }
     LaunchedEffect(pending) { if (pending == 0 && filter == 1) filter = 0 }
+    val scroll = rememberLazyListState()
+    LaunchedEffect(query, filter) { scroll.scrollToItem(0) }
     val list = products.filter {
         matches(it, query) && when (filter) {
             1 -> it.pending != null
@@ -151,7 +154,7 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
         }
         Gap(8.dp)
         ListHead()
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), scroll) {
             items(list, key = { it.id }) { p -> ProductRow(p, vm) { go(if (p.pending != null) "review/${p.id}" else "product/${p.id}") } }
             if (list.isEmpty()) item { Empty("Nichts gefunden", if (query.isBlank()) "In dieser Auswahl ist gerade kein Produkt." else "Prüfe die Schreibweise oder lege das Produkt über das Plus an.") }
         }
@@ -172,6 +175,9 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
     val scope = rememberCoroutineScope()
     val found = rememberBls(vm, query)
     val known = remember(products) { products.mapNotNull { it.blsCode }.toSet() }
+    // Neue Treffer kommen oben dazu. Ohne das bliebe die Liste an ihrer alten Stelle stehen.
+    val scroll = rememberLazyListState()
+    LaunchedEffect(query, found) { scroll.scrollToItem(0) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         TopLine(when (target) { "diary" -> MEALS[b]; "recipe" -> "Zutat hinzufügen"; else -> "Ohne Barcode" }, back) {
@@ -180,7 +186,7 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
         Column(Modifier.padding(horizontal = 20.dp)) {
             SearchBox(query, { query = it }, "Apfel, Reis, Skyr …")
             Gap(4.dp)
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), scroll) {
                 if (target == "diary") {
                     val r = recipes.filter { it.items.isNotEmpty() && searchKey(query) in searchKey(it.recipe.name) }
                     if (r.isNotEmpty()) item(key = "hr") { Heading("Rezepte", modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }

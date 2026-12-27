@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
@@ -21,6 +22,7 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -143,7 +145,9 @@ fun SportSheet(day: Long, kg: Double?, edit: SportEntry?, onClose: () -> Unit, o
             SearchBox(query, { query = it }, "Sportart suchen")
             Gap(6.dp)
             val list = Sports.all.filter { searchKey(query) in searchKey(it.name) }
-            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            val scroll = rememberLazyListState()
+            LaunchedEffect(query) { scroll.scrollToItem(0) }
+            LazyColumn(Modifier.heightIn(max = 420.dp), scroll) {
                 items(list, key = { it.code }) { x: Sport ->
                     Row(Modifier.fillMaxWidth().clickable { sport = x }.padding(vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Txt(x.name, T.medium, modifier = Modifier.weight(1f))

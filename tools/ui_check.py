@@ -274,8 +274,7 @@ def sport_nein_spaeter():
 
 def erfolge():
     fresh(demo=True)
-    see("neue Erfolge", wait=5)
-    shot("0-hinweis")
+    shot("0-hinweis")  # nur kurz sichtbar, deshalb ein Bild statt einer Suche
     close_hint()
     tap("Erfolge")
     see("Dranbleiben")
@@ -301,6 +300,9 @@ def backup():
     time.sleep(3)
     shot("4-auswahl")
     tap("Tealspoon-Backup", exact=False)
+    p = find("Tealspoon-Backup", exact=False, wait=3)
+    if p:  # in der Kachelansicht öffnet erst ein Tipp auf das Vorschaubild
+        adb("shell", "input", "tap", str(p[0]), str(p[1] - 300))
     see("Backup eingespielt", wait=20)
     shot("5-eingespielt")
     back()
