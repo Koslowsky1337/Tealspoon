@@ -481,6 +481,38 @@ object Tour {
             vm.saveProfile { it.copy(confirmedAt = t - 30) }
             r.tap("Andere Angaben ändern"); r.see("Alltag ohne Sport"); r.until("nicht bestätigt") { dao.profileNow()?.confirmedAt == t }
         }
+        step("Zurückwischen und halten") {
+            suspend fun home() { repeat(6) { if (!r.atHome()) r.back() }; vm.showToday(); delay(200) }
+            /** Öffnet eine Seite, prüft das gehaltene und das abgebrochene Wischen und geht dann wirklich zurück. */
+            suspend fun page(name: String, after: String?, open: suspend () -> Unit) {
+                open(); delay(400)
+                r.swipeCheck(name)
+                val title = r.heading()!!.first
+                r.hold(.7f); r.back(); r.until("$name: nach dem Loslassen nicht zurück") { r.heading()?.first != title }
+                if (after != null) r.see(after)
+            }
+            page("Produkte", "kcal") { r.tap("Produkte"); r.see("Name oder Marke") }
+            page("Produkt", "Name oder Marke") { r.tap("Produkte"); r.tap("Rote Linsen"); r.see("Nährwerte") }; home()
+            page("Rezepte", "kcal") { r.tap("Rezepte"); r.see("Linsen-Bolognese") }
+            page("Rezept", "Pro Portion") { r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.see("Zutaten") }; home()
+            page("Mengen", "Zubereitung") { r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.tap("Mengen ändern"); r.see("Wie viel kommt ins ganze Rezept?") }; home()
+            page("Zutaten sammeln", "Zubereitung") { r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.tap("Zutaten hinzufügen"); r.see("Zutaten sammeln") }; home()
+            page("Körper", "kcal") { r.tap("Körper"); r.see("Grundumsatz") }
+            page("Einstellungen", "kcal") { r.tap("Einstellungen"); r.see("Automatisches Backup") }
+            page("Lizenzen", "Automatisches Backup") { r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Software und Schrift") }; home()
+            page("So wird gerechnet", "Automatisches Backup") { r.tap("Einstellungen"); r.tap("So wird gerechnet"); r.see("Gegenprobe") }; home()
+            page("Hilfe", "kcal") { r.tap("Hilfe"); r.see("So geht's") }
+            page("Erfolge", "kcal") { r.tap("Erfolge"); r.see("von ${Achievements.all.size}") }
+            page("Nährstoffe", "kcal") { r.tap("Nährstoffe:", part = true); r.see("Am meisten aus") }
+            page("Einkaufsliste", "kcal") { r.tap("Einkaufsliste"); r.see("Obst und Gemüse") }
+            // Der Tag, den man sich gerade ansieht, bleibt beim Zurückwischen eingestellt.
+            r.tap("Nächster Tag"); page("Eintragen", "kcal geplant") { r.tap("Snacks"); r.see("Schnelleintrag") }
+            if (vm.day.value != t + 1) throw RobotError("Tag verstellt: ${vm.day.value - t}"); home()
+            // Eingetipptes übersteht ein abgebrochenes Wischen.
+            r.tap("Produkte"); r.tap("Produkt ohne Barcode hinzufügen"); r.tap("Selbst anlegen"); r.write("Name", "Wischkuchen"); r.write("Brennwert", "321"); r.write("Eiweiß", "7,5")
+            r.swipeCheck("Produkt anlegen"); if (r.fields().let { "Wischkuchen" !in it || "321" !in it || "7,5" !in it }) throw RobotError("Eingaben verloren: ${r.fields()}")
+            r.back(); r.write("Apfel, Reis, Skyr", "tomate"); delay(400); r.swipeCheck("Suche"); if ("tomate" !in r.fields()) throw RobotError("Suchwort verloren")
+        }
         step("Erinnerung öffnet die Sportfrage") {
             vm.open.value = Open.SPORT
             r.tap("Nein, heute nicht")

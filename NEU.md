@@ -1,2 +1,3 @@
-- Die App sieht jetzt bei jedem Öffnen nach, ob es eine neue Version gibt
-- „Später“ gilt nur für diese eine Version, die nächste meldet sich wieder
+- Zurückwischen: Die Seite folgt dem Finger, und beim Halten liegen keine zwei Seiten mehr übereinander
+- „Später“ bei der Sportfrage erinnert nicht mehr mitten in der Nacht
+- Hilfe und Hinweise noch einmal mit der App abgeglichen und berichtigt

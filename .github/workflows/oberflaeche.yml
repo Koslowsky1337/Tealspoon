@@ -115,7 +115,7 @@ jobs:
           - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen rezept_datei }
           - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung nachricht_nein drehen, bilder: "1" }
           - { id: alt, name: Android 8, features: testbereich bedarf rezept_neu, api: 26 }
-          - { id: aktuell, name: Android 17, features: testbereich erinnerung nachricht_nein drehen rezept_datei, api: "37.2", target: google_apis }
+          - { id: aktuell, name: Android 17, features: wischen testbereich erinnerung nachricht_nein drehen rezept_datei, api: "37.2", target: google_apis }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4

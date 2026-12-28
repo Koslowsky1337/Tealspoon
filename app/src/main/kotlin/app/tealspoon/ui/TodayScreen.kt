@@ -33,12 +33,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import app.tealspoon.BodyState
 import app.tealspoon.MEALS
 import app.tealspoon.MainVm
@@ -48,6 +52,7 @@ import app.tealspoon.core.BackupRule
 import app.tealspoon.core.DaySum
 import app.tealspoon.core.Overview
 import app.tealspoon.core.Periods
+import app.tealspoon.core.SportTime
 import app.tealspoon.core.Sports
 import app.tealspoon.core.Totals
 import app.tealspoon.data.DiaryEntry
@@ -56,6 +61,7 @@ import app.tealspoon.data.SportEntry
 import app.tealspoon.daySum
 import app.tealspoon.today
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
@@ -499,6 +505,21 @@ private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState
 }
 
 /** Die tägliche Frage nach dem Sport: Ja, Nein, Später. */
+/** Verspricht nur eine Erinnerung, die auch kommen kann. */
+@Composable
+private fun laterText(today: Boolean): String {
+    if (!today) return "Noch offen."
+    val context = LocalContext.current
+    // Nach der Frage von Android, ob die App benachrichtigen darf, wird neu gelesen.
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val allowed = remember(state) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+    return "Du wolltest es später eintragen." + when {
+        !allowed -> " Eine Erinnerung kommt nicht, weil Benachrichtigungen für Tealspoon aus sind."
+        LocalTime.now() < SportTime.EVENING -> " Du bekommst heute Abend eine Erinnerung."
+        else -> ""
+    }
+}
+
 @Composable
 fun SportCard(vm: MainVm, body: BodyState, day: Long, onSaved: () -> Unit = {}) {
     val answer = body.sportDays[day]
@@ -514,7 +535,7 @@ fun SportCard(vm: MainVm, body: BodyState, day: Long, onSaved: () -> Unit = {}) 
                 Icon(I.Run, null, tint = C.Teal, modifier = Modifier.size(24.dp))
                 Heading(if (now) "Hast du heute Sport gemacht?" else "Hast du an dem Tag Sport gemacht?", modifier = Modifier.weight(1f))
             }
-            if (answer == SportAnswer.LATER) { Gap(4.dp); Txt(if (now) "Du wolltest es später eintragen. Du bekommst heute Abend eine Erinnerung." else "Noch offen.", T.small, C.Soft) }
+            if (answer == SportAnswer.LATER) { Gap(4.dp); Txt(laterText(now), T.small, C.Soft) }
             Gap(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MainButton("Ja", { edit = null; sheet = true }, Modifier.weight(1f))

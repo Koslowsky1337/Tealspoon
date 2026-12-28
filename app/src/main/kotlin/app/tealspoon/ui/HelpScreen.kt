@@ -70,7 +70,7 @@ object Help {
             "shopping", I.Check, "Einkaufsliste", "Entsteht von selbst aus deinem Plan",
             listOf(
                 "Plane Essen für die nächsten Tage. Rezepte zerlegt die App in ihre Zutaten.",
-                "Öffne die Liste auf der Startseite ganz unten oder in der Wochenansicht.",
+                "Öffne die Liste auf der Startseite unter den Mahlzeiten oder in der Wochenansicht.",
                 "Tippe an, was du schon zu Hause hast.",
                 "„Liste teilen“ schickt den Rest in einen Chat oder an deine Notizen.",
             ),
@@ -146,7 +146,7 @@ object Help {
             "backup", I.Settings, "Backup und Tabelle", "Daten sichern oder in Excel öffnen",
             listOf(
                 "Alle Daten liegen nur auf diesem Handy. Richte deshalb das automatische Backup ein.",
-                "Dafür wählst du einmal einen Ort, zum Beispiel Google Drive. Danach sichert die App jeden Tag, an dem sich etwas geändert hat.",
+                "Dafür wählst du einmal einen Ort, zum Beispiel Google Drive. Danach sichert die App von selbst, im WLAN jeden Tag, an dem sich etwas geändert hat.",
                 "Auf einem neuen Handy spielst du es gleich bei der Einrichtung ein.",
                 "„Tagebuch für Excel speichern“ macht aus deinen Einträgen eine Tabelle.",
             ),

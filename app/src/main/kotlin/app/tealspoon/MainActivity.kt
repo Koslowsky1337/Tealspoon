@@ -15,6 +15,10 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -58,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -201,43 +212,58 @@ internal fun Root(vm: MainVm) {
     } }
 }
 
+private const val BACK_MS = 220
+
+/** Jede Seite hat ihren eigenen Hintergrund und am linken Rand einen Schatten, der erst beim Zurückwischen ins Bild kommt. */
+private fun NavGraphBuilder.page(route: String, arguments: List<NamedNavArgument> = emptyList(), content: @Composable (NavBackStackEntry) -> Unit) =
+    composable(route, arguments) { entry ->
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val w = 20.dp.toPx()
+                drawRect(Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, C.Shade), -w, 0f), Offset(-w, 0f), Size(w, size.height))
+            }.background(C.Ground),
+        ) { content(entry) }
+    }
+
 @Composable
 private fun Routes(vm: MainVm, nav: NavHostController, go: (String) -> Unit, fromScan: (String) -> Unit, back: () -> Unit) {
     val long = navArgument("id") { type = NavType.LongType }
     NavHost(
         nav, startDestination = "today",
         enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
-        popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None },
+        // Beim Zurückwischen folgt die Seite dem Finger nach rechts, und darunter wird die vorige heller. Ohne das lägen beide lesbar übereinander.
+        popEnterTransition = { fadeIn(tween(BACK_MS, easing = LinearEasing), initialAlpha = .3f) },
+        popExitTransition = { slideOutHorizontally(tween(BACK_MS, easing = LinearEasing)) { it } },
     ) {
-        composable("today") { TodayScreen(vm, go) }
-        composable("products") { ProductsScreen(vm, go) }
-        composable("recipes") { RecipesScreen(vm, go) }
-        composable("body/{tab}", listOf(navArgument("tab") { type = NavType.IntType })) { BodyScreen(vm, it.arguments?.getInt("tab") ?: 0, go) }
-        composable("scan") { ScanScreen(vm, back, fromScan) }
-        composable("product/{id}", listOf(long)) { ProductScreen(vm, it.arguments!!.getLong("id"), back, go) }
-        composable("review/{id}", listOf(long)) { ReviewScreen(vm, it.arguments!!.getLong("id"), back) }
-        composable("recipe/{id}", listOf(long)) { RecipeScreen(vm, it.arguments!!.getLong("id"), back, go) }
-        composable(
+        page("today") { TodayScreen(vm, go) }
+        page("products") { ProductsScreen(vm, go) }
+        page("recipes") { RecipesScreen(vm, go) }
+        page("body/{tab}", listOf(navArgument("tab") { type = NavType.IntType })) { BodyScreen(vm, it.arguments?.getInt("tab") ?: 0, go) }
+        page("scan") { ScanScreen(vm, back, fromScan) }
+        page("product/{id}", listOf(long)) { ProductScreen(vm, it.arguments!!.getLong("id"), back, go) }
+        page("review/{id}", listOf(long)) { ReviewScreen(vm, it.arguments!!.getLong("id"), back) }
+        page("recipe/{id}", listOf(long)) { RecipeScreen(vm, it.arguments!!.getLong("id"), back, go) }
+        page(
             "edit/{id}?barcode={barcode}&name={name}&recipe={recipe}",
             listOf(long, navArgument("barcode") { nullable = true; defaultValue = null }, navArgument("name") { nullable = true; defaultValue = null }, navArgument("recipe") { type = NavType.LongType; defaultValue = 0L }),
         ) { EditProductScreen(vm, it.arguments!!.getLong("id"), it.arguments?.getString("barcode"), it.arguments?.getString("name").orEmpty(), it.arguments!!.getLong("recipe"), back, go) }
-        composable("collect/{id}", listOf(long)) { CollectScreen(vm, it.arguments!!.getLong("id"), back, go) }
-        composable("series/{id}", listOf(long)) { e ->
+        page("collect/{id}", listOf(long)) { CollectScreen(vm, it.arguments!!.getLong("id"), back, go) }
+        page("series/{id}", listOf(long)) { e ->
             val id = e.arguments!!.getLong("id")
             SeriesScreen(vm, id, back, go) { nav.navigate("amounts/$id") { popUpTo("series/{id}") { inclusive = true } } }
         }
-        composable("amounts/{id}", listOf(long)) { AmountsScreen(vm, it.arguments!!.getLong("id"), back) { if (!nav.popBackStack("recipe/{id}", false)) back() } }
-        composable(
+        page("amounts/{id}", listOf(long)) { AmountsScreen(vm, it.arguments!!.getLong("id"), back) { if (!nav.popBackStack("recipe/{id}", false)) back() } }
+        page(
             "pick/{target}/{a}/{b}",
             listOf(navArgument("target") { type = NavType.StringType }, navArgument("a") { type = NavType.LongType }, navArgument("b") { type = NavType.IntType }),
         ) { PickScreen(vm, it.arguments!!.getString("target")!!, it.arguments!!.getLong("a"), it.arguments!!.getInt("b"), back, go) }
-        composable("help?topic={topic}", listOf(navArgument("topic") { nullable = true; defaultValue = null })) { HelpScreen(vm, it.arguments?.getString("topic"), back, go) }
-        composable("achievements") { AchievementsScreen(vm, back) }
-        composable("settings") { SettingsScreen(vm, back, go) }
-        composable("science") { ScienceScreen(vm, back) }
-        composable("nutrients") { NutrientScreen(vm, back) }
-        composable("licenses") { LicensesScreen(back) }
-        composable("shopping/{range}", listOf(navArgument("range") { type = NavType.IntType })) { ShoppingScreen(vm, it.arguments!!.getInt("range"), back, go) }
+        page("help?topic={topic}", listOf(navArgument("topic") { nullable = true; defaultValue = null })) { HelpScreen(vm, it.arguments?.getString("topic"), back, go) }
+        page("achievements") { AchievementsScreen(vm, back) }
+        page("settings") { SettingsScreen(vm, back, go) }
+        page("science") { ScienceScreen(vm, back) }
+        page("nutrients") { NutrientScreen(vm, back) }
+        page("licenses") { LicensesScreen(back) }
+        page("shopping/{range}", listOf(navArgument("range") { type = NavType.IntType })) { ShoppingScreen(vm, it.arguments!!.getInt("range"), back, go) }
     }
 }
 

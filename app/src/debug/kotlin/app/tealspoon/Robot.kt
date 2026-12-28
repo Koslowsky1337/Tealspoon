@@ -5,14 +5,19 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -44,9 +49,13 @@ import app.tealspoon.ui.splitsWord
 import java.io.File
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 val AGENT = "Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"
 
@@ -296,6 +305,63 @@ class Robot(private val activity: TourActivity) {
         // Große Bereiche dürfen etwas verdeckt sein, bei Knöpfen und Zeilen darf nichts darüberliegen.
         val covered = if (frame.overlaps(card)) frame.intersect(card).height / frame.height else 0f
         if (covered > .5f) throw RobotError("Erklärung verdeckt ${(covered * 100).toInt()} % der Stelle")
+    }
+
+    private fun swipe(progress: Float) = BackEventCompat(progress * activity.window.decorView.width, activity.window.decorView.height / 2f, progress, BackEventCompat.EDGE_LEFT)
+
+    /** Vom Rand her zurückwischen und den Finger liegen lassen. */
+    suspend fun hold(progress: Float) {
+        activity.onBackPressedDispatcher.dispatchOnBackStarted(swipe(0f))
+        for (i in 1..6) { delay(30); activity.onBackPressedDispatcher.dispatchOnBackProgressed(swipe(progress * i / 6)) }
+        delay(250)
+    }
+
+    /** Den Finger zurück zum Rand schieben und loslassen: Es bleibt alles, wie es war. */
+    suspend fun cancelSwipe() { activity.onBackPressedDispatcher.dispatchOnBackCancelled(); delay(600) }
+
+    /** Die Überschrift der Seite und ihr Abstand vom linken Rand. Beim Wischen liegen zwei Seiten übereinander, dann zählt die obere. */
+    fun heading(text: String? = null): Pair<String, Float>? = nodes().filter { it.config.contains(SemanticsProperties.Heading) }
+        .mapNotNull { n -> texts(n).firstOrNull()?.takeIf { it.isNotBlank() && (text == null || it == text) }?.let { it to n.positionInWindow.x } }
+        .let { l -> if (text == null) l.firstOrNull() else l.maxByOrNull { it.second } }
+
+    /** Was gerade wirklich auf dem Bildschirm steht, Pixel für Pixel. */
+    suspend fun picture(): Bitmap {
+        val v = activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        val done = CompletableDeferred<Int>()
+        PixelCopy.request(activity.window, bmp, { done.complete(it) }, Handler(Looper.getMainLooper()))
+        if (done.await() != PixelCopy.SUCCESS) throw RobotError("kein Bild vom Bildschirm")
+        return bmp
+    }
+
+    /** Wie viel Prozent weichen ab, wenn b gegenüber a um [shift] Pixel nach rechts verschoben ist? Kopf- und Fußleiste zählen nicht mit. */
+    suspend fun differs(a: Bitmap, b: Bitmap, shift: Int): Double = withContext(Dispatchers.Default) {
+        val d = activity.resources.displayMetrics.density
+        var bad = 0
+        var all = 0
+        for (y in (60 * d).toInt() until a.height - (110 * d).toInt() step 3) for (x in shift + 2 until a.width step 3) {
+            val p = a.getPixel(x - shift, y)
+            val q = b.getPixel(x, y)
+            all++
+            if (abs(Color.red(p) - Color.red(q)) > 14 || abs(Color.green(p) - Color.green(q)) > 14 || abs(Color.blue(p) - Color.blue(q)) > 14) bad++
+        }
+        if (all == 0) 0.0 else 100.0 * bad / all
+    }
+
+    /**
+     * Prüft das Zurückwischen auf der offenen Seite. Beim Halten muss sie unverändert zur Seite rücken, ohne dass die vorige durchscheint.
+     * Nach dem Abbrechen ist alles wie vorher.
+     */
+    suspend fun swipeCheck(name: String) {
+        val (title, x) = heading() ?: throw RobotError("$name: keine Überschrift")
+        val before = picture()
+        hold(.5f)
+        val shift = ((heading(title)?.second ?: throw RobotError("$name: Seite verschwindet beim Halten")) - x).roundToInt()
+        if (shift < before.width / 4 || shift > before.width * 3 / 4) throw RobotError("$name: Seite rückt um $shift von ${before.width} Pixeln")
+        differs(before, picture(), shift).let { if (it > 1.5) throw RobotError("$name: vorige Seite scheint durch, %.1f %% weichen ab".format(it)) }
+        cancelSwipe()
+        if (heading(title)?.second != x) throw RobotError("$name: nach dem Abbrechen nicht zurück am Platz")
+        differs(before, picture(), 0).let { if (it > 1.5) throw RobotError("$name: nach dem Abbrechen verändert, %.1f %% weichen ab".format(it)) }
     }
 
     suspend fun back() {

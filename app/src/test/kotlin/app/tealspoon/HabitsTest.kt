@@ -3,6 +3,7 @@ package app.tealspoon
 import app.tealspoon.core.BackupRule
 import app.tealspoon.core.Habits
 import app.tealspoon.core.Habits.Eaten
+import app.tealspoon.core.SportTime
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,6 +35,13 @@ class HabitsTest {
     @Test fun oftenIsShort() {
         val l = (1..9).flatMap { k -> List(2) { Eaten("k$k", 100L - it, 0, 1.0, "g") } }
         assertEquals(6, Habits.often(Habits.of(l, 100, 0)).size)
+    }
+
+    @Test fun reminderComesInTheEvening() {
+        fun at(h: Int, m: Int) = SportTime.reminder(java.time.LocalDateTime.of(2026, 12, 28, h, m))?.toLocalTime()?.toString()
+        assertEquals("20:00", at(0, 10)); assertEquals("20:00", at(9, 0)); assertEquals("20:00", at(19, 29))
+        assertEquals("21:30", at(19, 30)); assertEquals("22:30", at(20, 30)); assertEquals("22:30", at(21, 15)); assertEquals("22:30", at(22, 0))
+        assertNull(at(22, 1)); assertNull(at(23, 30))
     }
 
     private val day = 86_400_000L

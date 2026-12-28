@@ -24,10 +24,10 @@ import androidx.work.workDataOf
 import app.tealspoon.MainActivity
 import app.tealspoon.R
 import app.tealspoon.TealspoonApp
+import app.tealspoon.core.SportTime
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,8 +85,7 @@ class SportReminder(context: Context, params: WorkerParameters) : CoroutineWorke
         fun schedule(context: Context, day: Long) {
             if (day != LocalDate.now().toEpochDay()) return
             val now = LocalDateTime.now()
-            val evening = now.toLocalDate().atTime(LocalTime.of(20, 0))
-            val at = if (now.plusMinutes(30).isBefore(evening)) evening else now.plusHours(2)
+            val at = SportTime.reminder(now) ?: return
             val work = OneTimeWorkRequestBuilder<SportReminder>()
                 .setInitialDelay(Duration.between(now, at).toMinutes(), TimeUnit.MINUTES)
                 .setInputData(workDataOf("day" to day))

@@ -226,7 +226,7 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         val green = products.filter { it.shelf == Aisle.PRODUCE || it.blsCode?.firstOrNull() in listOf('F', 'G') }.map { it.id }.toSet()
         val greenRecipes = recipes.filter { r -> r.items.any { it.productId in green } }.map { it.recipe.id }.toSet()
         val sport = body.sportEntries.values.flatten()
-        val foods = byDay.mapValues { (_, l) -> l.map { it.productId?.let { p -> "p$p" } ?: it.recipeId?.let { r -> "r$r" } ?: it.name }.toSet() }
+        val foods = byDay.mapValues { (_, l) -> l.filter { !it.quick }.map { it.habitKey }.toSet() }  // „Kantine“ ist kein Lebensmittel
         fun counter(n: String) = counters.firstOrNull { it.name == n }?.value ?: 0
         return Stats(
             products = products.size,

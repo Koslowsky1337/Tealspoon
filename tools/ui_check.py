@@ -693,6 +693,53 @@ def update():
     shot("2-angaben-noch-da")
 
 
+def wischen():
+    """Echte Wischgeste von Android: halten, abbrechen, loslassen. Während des Haltens entsteht ein Bild."""
+    adb("shell", "cmd", "overlay", "enable", "com.android.internal.systemui.navbar.gestural")
+    time.sleep(4)
+
+    def finger(*moves):
+        adb("shell", " && ".join(f"input motionevent {m}" for m in moves))
+
+    def hold(name, edge="links"):
+        a, b, c, d = (2, 130, 330, 560) if edge == "links" else (1078, 950, 750, 520)
+        finger(f"DOWN {a} 1100", f"MOVE {b} 1100", f"MOVE {c} 1100", f"MOVE {d} 1100")
+        time.sleep(1.2)
+        shot(name)
+        return a, b, c, d
+
+    fresh(demo=True)
+    close_hint()
+    try:
+        steps = [("1-produkte", ["Produkte"], "Name oder Marke"), ("2-produkt", ["Rote Linsen"], "Nährwerte")]
+        for name, taps, there in steps:
+            for x in taps:
+                tap(x, last=True)
+            see(there)
+            a, b, c, d = hold(name + "-gehalten")
+            finger(f"MOVE {c} 1100", f"MOVE {b} 1100", f"MOVE {a + 8} 1100", f"UP {a + 8} 1100")
+            time.sleep(1)
+            shot(name + "-abgebrochen")
+            see(there)
+        d = hold("3-produkt-rechts", "rechts")[3]
+        finger(f"UP {d} 1100")
+        time.sleep(1)
+        see("Name oder Marke")
+        shot("4-zurueck")
+        tap("Rezepte", last=True)
+        tap("Linsen-Bolognese")
+        tap("Eintragen")
+        time.sleep(1.5)
+        d = hold("5-blatt-gehalten")[3]
+        finger(f"UP {d} 1100")
+        time.sleep(1.5)
+        see("Zutaten")
+        shot("6-blatt-zu")
+    finally:
+        adb("shell", "cmd", "overlay", "disable", "com.android.internal.systemui.navbar.gestural")
+        time.sleep(3)
+
+
 def update_laden():
     """Die App findet die neueste stabile Version auf GitHub und gibt sie an den Browser weiter."""
     fresh(demo=False)
@@ -751,7 +798,7 @@ def rezept_datei():
     shot("5-auswahl")
 
 
-FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung, nachricht_nein, drehen, rezept_datei, update_laden] + ([update] if "UI_NEW_APK" in os.environ else [])
+FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung, nachricht_nein, drehen, wischen, rezept_datei, update_laden] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.
