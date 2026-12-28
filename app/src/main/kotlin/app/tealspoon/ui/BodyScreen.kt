@@ -310,8 +310,8 @@ fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
         Field("Tag", d, ::typeDay,
             rememberAutoFocus().weight(1f).onFocusChanged { if (!it.isFocused) d = two(d) }, number = true, error = wrong(d, 31))
         Field("Monat", m, ::typeMonth,
-            Modifier.weight(1.25f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, select = !carried, error = wrong(m, 12))
-        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.35f).focusRequester(year), number = true, select = !carried, last = true, onDone = save)
+            Modifier.weight(1.25f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, select = !carried, target = jump == month, error = wrong(m, 12))
+        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.35f).focusRequester(year), number = true, select = !carried, target = jump == year, last = true, onDone = save)
     }
     if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
     Gap(14.dp)

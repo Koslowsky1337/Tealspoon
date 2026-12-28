@@ -224,11 +224,17 @@ fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
 fun Field(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     number: Boolean = false, suffix: String? = null, error: String? = null, hint: String? = null,
-    bg: Color = C.Surface, last: Boolean = false, select: Boolean = true, onDone: (() -> Unit)? = null,
+    bg: Color = C.Surface, last: Boolean = false, select: Boolean = true, target: Boolean = false, onDone: (() -> Unit)? = null,
 ) {
     var state by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    val shown = state.copy(text = value)
-    SideEffect { if (state != shown) state = shown }
+    var before by remember { mutableStateOf(value) }
+    val shown = when {
+        // Der Cursor springt gleich hierher (target). Die Markierung muss vorher stehen, sonst landet eine schnell getippte Ziffer an der falschen Stelle.
+        target -> TextFieldValue(value, TextRange(if (select) 0 else value.length, value.length))
+        value != before && value != state.text -> TextFieldValue(value, TextRange(value.length))  // von außen geändert
+        else -> state.copy(text = value)
+    }
+    SideEffect { before = value; if (state != shown) state = shown }
     var focused by remember { mutableStateOf(false) }
     TextField(
         value = shown,
