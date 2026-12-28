@@ -21,6 +21,8 @@ jobs:
     env:
       # Ohne diese Angabe sucht Gradle auf GitHub in ~/.config/.android und erzeugt dort bei jedem Lauf einen neuen Schlüssel.
       ANDROID_USER_HOME: /home/runner/.android
+      # Zertifikat des dauerhaften Schlüssels, öffentlich. Jede veröffentlichte App muss es tragen, sobald das Secret SIGNATUR gesetzt ist.
+      FINGERABDRUCK: 0fd09389143d021a2b20390d4d34256acb97b42e041e645383bf1c9093d15b34
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -51,7 +53,7 @@ jobs:
           if [ -n "${TEALSPOON_KEYSTORE_FILE:-}" ]; then
             ./gradlew testDebugUnitTest assembleDebug assembleRelease --console=plain 2>&1 | tee build-output.txt
             cp app/build/outputs/apk/release/app-release.apk out/Tealspoon.apk
-            soll="$(keytool -exportcert -keystore "$TEALSPOON_KEYSTORE_FILE" -alias tealspoon -storepass:env TEALSPOON_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+            soll="$FINGERABDRUCK"
           else
             echo "Noch kein eigener Signaturschlüssel hinterlegt, es gibt nur die Test-App."
             ./gradlew testDebugUnitTest assembleDebug compileReleaseKotlin --console=plain 2>&1 | tee build-output.txt
