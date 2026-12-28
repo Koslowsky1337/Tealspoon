@@ -131,11 +131,12 @@ object OffParser {
             ?: (((p["selected_images"] as? JsonObject)?.get("front") as? JsonObject)?.get("display") as? JsonObject)
                 ?.let { d -> d.text("de") ?: d.values.firstNotNullOfOrNull { (it as? JsonPrimitive)?.contentOrNull } }
 
+        val name = p.text("product_name_de") ?: p.text("product_name") ?: p.text("generic_name_de") ?: ""
         return OffResult.Found(
             OffProduct(
                 barcode = barcode,
-                name = p.text("product_name_de") ?: p.text("product_name") ?: p.text("generic_name_de") ?: "",
-                brand = p.text("brands")?.substringBefore(",")?.trim().orEmpty(),
+                name = name,
+                brand = brand(p.text("brands").orEmpty(), name),
                 packaging = quantity,
                 unit = if (liquid) "ml" else "g",
                 kcal = kcal?.takeIf { it in 0.0..950.0 },
@@ -152,6 +153,12 @@ object OffParser {
                 hints = hints(p),
             ),
         )
+    }
+
+    /** Oft stehen Konzern und Marke nebeneinander: "Danone, Alpro". Es zählt die, die auch im Namen vorkommt. */
+    private fun brand(brands: String, name: String): String {
+        val all = brands.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        return all.firstOrNull { name.contains(it, ignoreCase = true) } ?: all.firstOrNull().orEmpty()
     }
 
     /** Kategorien kommen vom Groben zum Feinen. Nicht übersetzte tragen ein Kürzel wie "en:" und fallen weg. */

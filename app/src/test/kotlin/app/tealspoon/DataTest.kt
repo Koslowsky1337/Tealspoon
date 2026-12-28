@@ -78,6 +78,7 @@ class DataTest {
         val saved = Product(source = Source.OFF, name = p.name, brand = p.brand, nutrition = p.nutrition!!, hints = p.hints.joinToString("|"))
         assertEquals(listOf("Nutella", "Nuss-Nougat-Creme", "Ferrero"), Offers.terms(saved.name, saved.brand, saved.hintList).map { it.text })
         assertTrue(found("""{"product":{"product_name":"X","nutriments":{}}}""").hints.isEmpty())
+        assertEquals("Alpro", found("""{"product":{"product_name":"Alpro Mandeldrink","brands":"Danone Belux nv, Alpro","nutriments":{}}}""").brand)
     }
 
     @Test fun planBecomesIngredients() {

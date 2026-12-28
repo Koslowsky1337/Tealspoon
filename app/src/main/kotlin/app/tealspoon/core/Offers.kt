@@ -18,7 +18,7 @@ object Offers {
             get() = when (scope) {
                 Scope.OWN -> "dein Begriff"
                 Scope.EXACT -> "genau dieses Produkt"
-                Scope.KIND -> "alle Marken"
+                Scope.KIND -> if (brand.isEmpty()) "alle Angebote" else "alle Marken"
                 Scope.BRANDED -> "nur $brand"
                 Scope.WIDER -> "weiter gefasst"
                 Scope.BRAND -> "alles von $brand"
@@ -45,8 +45,9 @@ object Offers {
             own?.trim()?.takeIf { it.isNotEmpty() }?.let { add(Term(it, Scope.OWN)) }
             if (title.isNotEmpty()) add(Term(title, if (maker.isEmpty() && word == null) Scope.KIND else Scope.EXACT))
             if (word != null) {
-                add(Term(word.text, Scope.KIND))
-                if (maker.isNotEmpty() && title.isEmpty() && fold(word.text) !in fold(maker)) add(Term("$maker ${word.text}", Scope.BRANDED, maker))
+                add(Term(word.text, Scope.KIND, maker))
+                // Marke und Sorte zusammen ist oft zu eng: Barilla wirbt mit "Pasta", nicht mit "Spaghetti".
+                if (maker.isNotEmpty() && title.isEmpty() && word.wider == null && fold(word.text) !in fold(maker)) add(Term("$maker ${word.text}", Scope.BRANDED, maker))
                 word.wider?.let { add(Term(it, Scope.WIDER)) }
             }
             if (maker.isNotEmpty()) add(Term(maker, Scope.BRAND, maker))
@@ -61,7 +62,7 @@ object Offers {
     private val cut = Regex("""\s(mit|ohne|in|im|aus|auf|für|nach|à|ca)\s""", RegexOption.IGNORE_CASE)
 
     private fun find(text: String): Word? {
-        val head = cut.split(text.substringBefore('('), 2).first()
+        val head = cut.split(text.substringBefore('(').substringBefore(','), 2).first()
         return match(head) ?: if (head.length < text.length) match(text) else null
     }
 

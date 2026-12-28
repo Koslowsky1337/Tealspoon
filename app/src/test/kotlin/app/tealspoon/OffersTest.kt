@@ -97,7 +97,7 @@ class OffersTest {
         val cases = mapOf(
             "Banane roh" to "Bananen", "Tomate roh" to "Tomaten", "Hafer Flocken" to "Haferflocken", "Schwein Hackfleisch, roh" to "Hackfleisch", "Hähnchen Brust, ohne Haut, roh" to "Hähnchenbrust",
             "Hühnerei roh" to "Eier", "Linse rot reif" to "Linsen", "Karotte/Möhre, roh" to "Möhren", "Reis poliert, roh" to "Reis", "Apfel roh" to "Äpfel", "Kartoffel ohne Schale, roh" to "Kartoffeln",
-            "Heilbutt/Weißer Heilbutt, roh" to "Heilbutt", "Salami (Schweinefleisch, Rindfleisch)" to "Salami", "Steinpilz roh" to "Pilze", "Broccoli roh" to "Brokkoli", "Gemüsepaprika rot, roh" to "Paprika", "Schnittkäse Gouda, 45 % Fett i. Tr." to "Käse", "Mandel süß" to "Mandeln",
+            "Heilbutt/Weißer Heilbutt, roh" to "Heilbutt", "Salami (Schweinefleisch, Rindfleisch)" to "Salami", "Steinpilz roh" to "Pilze", "Broccoli roh" to "Brokkoli", "Gemüsepaprika rot, roh" to "Paprika", "Gouda 48 % Fett i. Tr." to "Gouda", "Mandel süß" to "Mandeln", "Skyr, Frischkäse < 10 % Fett i. Tr." to "Skyr", "Milch fettarm, frisch, 1,5 % Fett, pasteurisiert" to "Milch",
         )
         val wrong = cases.mapNotNull { (n, want) -> kind(n).let { if (it == want) null else "$n: $it statt $want" } }
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
@@ -114,7 +114,7 @@ class OffersTest {
 
     @Test fun brandWiderAndOwn() {
         assertEquals(listOf("Haferflocken", "Kölln Haferflocken", "Kölln"), all("Blütenzarte Haferflocken", "Kölln, Peter Kölln"))
-        assertEquals(listOf("Spaghetti", "Barilla Spaghetti", "Nudeln", "Barilla"), all("Spaghetti No. 5", "Barilla"))
+        assertEquals(listOf("Spaghetti", "Nudeln", "Barilla"), all("Spaghetti No. 5", "Barilla"))
         assertEquals(listOf("Bananen"), all("Banane roh"))
         val own = Offers.terms("Blütenzarte Haferflocken", "Kölln", own = "Kölln Flocken")
         assertEquals("Kölln Flocken", own.first().text); assertEquals(Offers.Scope.OWN, own.first().scope)
