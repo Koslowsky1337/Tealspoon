@@ -29,7 +29,7 @@ fun UpdatePart(vm: MainVm, u: UpdateUi) {
     val context = LocalContext.current
     val found = u.found
     if (found == null) {
-        Txt("Installiert ist Version ${BuildConfig.VERSION_NAME}. Einmal am Tag sieht die App nach, ob es eine neue gibt.", T.body, C.Body)
+        Txt("Installiert ist Version ${BuildConfig.VERSION_NAME}. Bei jedem Öffnen sieht die App nach, ob es eine neue gibt.", T.body, C.Body)
         LineButton(if (u.searching) "Sucht …" else "Nach Updates suchen", { vm.searchUpdate() }, Modifier.fillMaxWidth(), enabled = !u.searching)
     } else {
         if (found.news.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

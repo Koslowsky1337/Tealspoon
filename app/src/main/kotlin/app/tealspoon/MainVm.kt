@@ -564,9 +564,9 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         if (u.code > repo.updates.installed) update.value = UpdateUi(u) else prefs.updateFound = null
     }
 
-    /** Beim Öffnen der App, höchstens einmal am Tag. Klappt es nicht, bleibt es still. */
+    /** Bei jedem Öffnen der App. Wer kurz zu Kamera, Browser oder Dateiauswahl wechselt, löst nicht gleich noch eine Anfrage aus. Klappt es nicht, bleibt es still. */
     fun lookForUpdate() {
-        if (System.currentTimeMillis() - prefs.updateCheckedAt > DAY_MS) searchUpdate(quiet = true)
+        if (System.currentTimeMillis() - prefs.updateCheckedAt !in 0..60_000) searchUpdate(quiet = true)
     }
 
     fun searchUpdate(quiet: Boolean = false) = viewModelScope.launch {
@@ -578,6 +578,8 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         if (u != null) {
             prefs.updateCheckedAt = System.currentTimeMillis()
             val newer = u.code > repo.updates.installed
+            // „Später“ gilt nur für diese eine Version. Kommt eine noch neuere, steht der Hinweis gleich wieder da.
+            if (newer && now.found != null && now.found.code != u.code) prefs.updateHiddenUntil = 0
             prefs.updateFound = if (newer) updateJson.encodeToString(u) else null
             update.value = if (newer) UpdateUi(u) else UpdateUi(message = if (quiet) null else "Du hast die neueste Version.")
         } else update.value = now.copy(searching = false, message = if (quiet) null else "GitHub ist gerade nicht erreichbar. Versuche es später noch einmal.")

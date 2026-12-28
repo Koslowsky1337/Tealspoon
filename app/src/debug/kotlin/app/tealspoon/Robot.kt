@@ -81,9 +81,10 @@ class Shelf : OpenFoodFacts(AGENT) {
 class FakeUpdates : Updates() {
     var next = Update("1.0.5", 5, emptyList(), "", 1)
     var offline = false
+    var asked = 0
     override val installed = 100
 
-    override suspend fun latest(): Update = if (offline) throw IOException("offline") else next
+    override suspend fun latest(): Update = if (offline.also { asked++ }) throw IOException("offline") else next
 }
 
 /** Andere Bildschirme, auf demselben Handy nachgestellt. */

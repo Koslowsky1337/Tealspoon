@@ -1,6 +1,2 @@
-- Automatisches Backup, zum Beispiel in Google Drive
-- Rezepte an Familie und Freunde schicken
-- Was du oft isst, steht beim Eintragen oben, mit der letzten Menge
-- Schnelleintrag: nur Name und Kalorien
-- Rundgang, der alle Bereiche und Knöpfe erklärt
-- Neue Versionen meldet die App ab jetzt selbst, mit Knopf zum Herunterladen
+- Die App sieht jetzt bei jedem Öffnen nach, ob es eine neue Version gibt
+- „Später“ gilt nur für diese eine Version, die nächste meldet sich wieder

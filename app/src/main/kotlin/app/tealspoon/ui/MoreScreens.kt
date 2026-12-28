@@ -173,7 +173,7 @@ private val data = listOf(
     Src("Gescannte Produkte", "Daten unter der Open Database License, Bilder unter CC BY-SA. Freiwillige pflegen die Angaben, Fehler sind möglich.", "Open Food Facts", "https://world.openfoodfacts.org"),
     Src("Allgemeine Lebensmittel", "Rund 3.000 Zutaten und fertige Produkte mit den Nährwerten aus dem Original. Gerichte und Doppeltes haben wir weggelassen und die Namen vereinfacht. Fotos gibt es dort nicht, die App zeigt passende Bildchen.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
     Src("Angebote", "Der Knopf „Angebote“ öffnet eine fremde Seite im Browser und übergibt nur den Suchbegriff. Tealspoon arbeitet nicht mit ihr zusammen und bekommt nichts dafür.", "marktguru Deutschland GmbH", "https://www.marktguru.de"),
-    Src("Neue Versionen", "Einmal am Tag fragt die App bei GitHub nach, ob es eine neue Version gibt. GitHub sieht dabei wie bei jedem Aufruf die IP-Adresse, aber keine Daten aus der App.", "Tealspoon auf GitHub", "https://github.com/Koslowsky1337/Tealspoon/releases"),
+    Src("Neue Versionen", "Bei jedem Öffnen fragt die App bei GitHub nach, ob es eine neue Version gibt. GitHub sieht dabei wie bei jedem Aufruf die IP-Adresse, aber keine Daten aus der App.", "Tealspoon auf GitHub", "https://github.com/Koslowsky1337/Tealspoon/releases"),
 )
 
 @Composable

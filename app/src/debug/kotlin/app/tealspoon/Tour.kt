@@ -527,6 +527,11 @@ object Tour {
             r.tap("Nach Updates suchen"); r.see("Neue Version 1.0.200"); r.see("Zweite Neuigkeit"); r.back()
             r.see("Neue Version 1.0.200"); r.see("21 MB"); r.tap("Später"); r.gone("Neue Version")
             a.repo.prefs.updateHiddenUntil = 0; a.opened = null; r.tap("Herunterladen"); r.until("falsche Adresse: ${a.opened}") { a.opened == url }
+            // Bei jedem Öffnen wird nachgesehen, aber nicht zweimal kurz hintereinander. „Später“ gilt nur für diese eine Version.
+            r.tap("Später"); r.gone("Neue Version"); vm.lookForUpdate(); delay(300); val before = u.asked
+            vm.lookForUpdate(); delay(300); if (u.asked != before) throw RobotError("fragt zweimal kurz hintereinander")
+            u.next = u.next.copy(version = "1.0.201", code = 201); a.repo.prefs.updateCheckedAt -= 61_000
+            vm.lookForUpdate(); r.see("Neue Version 1.0.201"); if (u.asked != before + 1) throw RobotError("fragt beim Öffnen nicht nach")
             u.next = Update("1.0.5", 5, emptyList(), "", 1); vm.searchUpdate(); r.gone("Neue Version")
         }
         step("Automatisches Backup") {

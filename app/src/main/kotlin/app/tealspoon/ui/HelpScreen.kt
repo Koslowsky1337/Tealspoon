@@ -160,7 +160,7 @@ object Help {
         HelpTopic(
             "update", I.Clock, "Neue Versionen", "Die App aktuell halten",
             listOf(
-                "Einmal am Tag sieht die App nach, ob es eine neue Version gibt. Dann steht auf der Startseite ein Hinweis.",
+                "Bei jedem Öffnen sieht die App nach, ob es eine neue Version gibt. Dann steht auf der Startseite ein Hinweis.",
                 "„Herunterladen“ öffnet den Browser. Er lädt die Datei von GitHub.",
                 "Öffne die geladene Datei und tippe auf „Aktualisieren“. Deine Daten bleiben erhalten.",
             ),
