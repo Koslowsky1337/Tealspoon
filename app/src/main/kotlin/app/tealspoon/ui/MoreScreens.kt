@@ -96,6 +96,7 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
     val body by vm.body.collectAsStateWithLifecycle()
     var message by remember { mutableStateOf<String?>(null) }
     var restore by remember { mutableStateOf(false) }
+    val update by vm.update.collectAsStateWithLifecycle()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) vm.writeBackup(uri) { message = if (it) "Backup gespeichert." else "Das Backup konnte nicht gespeichert werden. Wähle einen anderen Ordner." }
     }
@@ -108,6 +109,14 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopLine("Einstellungen", back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+            AutoBackupPart(vm)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Heading("Backup und Tabelle")
+                LineButton("Backup speichern", { message = null; save.launch("Tealspoon-Backup-${LocalDate.now()}.zip") }, Modifier.fillMaxWidth())
+                LineButton("Backup einspielen", { message = null; restore = true }, Modifier.fillMaxWidth())
+                LineButton("Tagebuch für Excel speichern", { message = null; csv.launch("Tealspoon-Tagebuch-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), color = C.Outline)
+                message?.let { Hint(it) }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Deine Angaben")
                 Txt("So oft fragt die App, ob Gewicht, Alltag und Ziel noch stimmen.", T.body, C.Body)
@@ -116,19 +125,15 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
                 LineButton("Angaben ändern", { go("body/0") }, Modifier.fillMaxWidth())
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Heading("Backup und Tabelle")
-                Txt("Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu ein Backup, zum Beispiel in deiner Cloud.", T.body, C.Body)
-                MainButton("Backup speichern", { message = null; save.launch("Tealspoon-Backup-${LocalDate.now()}.zip") }, Modifier.fillMaxWidth())
-                LineButton("Backup einspielen", { message = null; restore = true }, Modifier.fillMaxWidth())
-                LineButton("Tagebuch für Excel speichern", { message = null; csv.launch("Tealspoon-Tagebuch-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), color = C.Outline)
-                message?.let { Hint(it) }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Produkte prüfen")
                 Txt("Alle 90 Tage vergleicht die App jedes gescannte Produkt mit der Datenbank, im WLAN und im Hintergrund.", T.body, C.Body)
                 LineButton(if (check.running) "Prüfe ${check.done + 1} von ${check.total.coerceAtLeast(1)}" else "Jetzt alle prüfen", { vm.checkNow() }, Modifier.fillMaxWidth(), enabled = !check.running)
                 if (check.running) Txt("Das dauert etwa 5 Sekunden pro Produkt. Lass die App solange offen.", T.small, C.Soft)
                 check.message?.let { Hint(it) }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Heading(update.found?.let { "Neue Version ${it.version}" } ?: "Neue Versionen")
+                UpdatePart(vm, update)
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Über Tealspoon")
@@ -168,6 +173,7 @@ private val data = listOf(
     Src("Gescannte Produkte", "Daten unter der Open Database License, Bilder unter CC BY-SA. Freiwillige pflegen die Angaben, Fehler sind möglich.", "Open Food Facts", "https://world.openfoodfacts.org"),
     Src("Allgemeine Lebensmittel", "Rund 3.000 Zutaten und fertige Produkte mit den Nährwerten aus dem Original. Gerichte und Doppeltes haben wir weggelassen und die Namen vereinfacht. Fotos gibt es dort nicht, die App zeigt passende Bildchen.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
     Src("Angebote", "Der Knopf „Angebote“ öffnet eine fremde Seite im Browser und übergibt nur den Suchbegriff. Tealspoon arbeitet nicht mit ihr zusammen und bekommt nichts dafür.", "marktguru Deutschland GmbH", "https://www.marktguru.de"),
+    Src("Neue Versionen", "Einmal am Tag fragt die App bei GitHub nach, ob es eine neue Version gibt. GitHub sieht dabei wie bei jedem Aufruf die IP-Adresse, aber keine Daten aus der App.", "Tealspoon auf GitHub", "https://github.com/Koslowsky1337/Tealspoon/releases"),
 )
 
 @Composable

@@ -27,7 +27,13 @@ sealed interface ScanResult {
     data class Failed(val barcode: String, val offline: Boolean) : ScanResult
 }
 
-class Repo(private val context: Context, val db: AppDb, private val off: OpenFoodFacts, imageFolder: String = "images") {
+/** Ein übernommenes Rezept und die dabei neu angelegten Produkte, denen noch ihr Bild fehlt. */
+data class Imported(val recipeId: Long, val newProducts: List<Long>)
+
+class Repo(
+    private val context: Context, val db: AppDb, private val off: OpenFoodFacts, imageFolder: String = "images",
+    val prefs: Prefs = Prefs(context, if (imageFolder == "images") Prefs.DEVICE else imageFolder), val updates: Updates = Updates(context),
+) {
     val dao = db.dao()
     val bls = Bls(context)
     private val json = Json { ignoreUnknownKeys = true }
@@ -144,6 +150,47 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
             p.imageFile?.let { File(imageDir, it).delete() }
             dao.delete(p)
         }
+    }
+
+    // ---------- Geteilte Rezepte ----------
+
+    /** Übernimmt ein geprüftes Rezept. Was schon im Vorrat liegt, wird benutzt, der Rest kommt dazu. */
+    suspend fun importRecipe(r: SharedRecipe): Imported {
+        val fresh = mutableListOf<Long>()
+        val id = db.withTransaction {
+            val names = dao.allRecipes().map { it.name.lowercase() }.toSet()
+            val name = generateSequence(1) { it + 1 }.map { if (it == 1) r.name else "${r.name} $it" }.first { it.lowercase() !in names }
+            val recipe = dao.insert(Recipe(name = name, portions = r.portions, cookedWeight = r.cookedWeight, steps = r.steps, createdAt = System.currentTimeMillis()))
+            r.items.map { productFor(it, fresh) to it.amount }.groupBy({ it.first }, { it.second })
+                .forEach { (product, amounts) -> dao.insert(RecipeItem(recipeId = recipe, productId = product, amount = amounts.sum())) }
+            recipe
+        }
+        return Imported(id, fresh)
+    }
+
+    private suspend fun productFor(i: SharedItem, fresh: MutableList<Long>): Long {
+        i.barcode?.let { dao.productByBarcode(it) }?.let { p ->
+            if (p.archived) dao.update(p.copy(archived = false))
+            return p.id
+        }
+        // Bei Grundzutaten zählen die Werte aus der eigenen Datenbank, nicht die aus der Datei.
+        i.blsCode?.let { bls.byCode(it) }?.let { return productFromBls(it) }
+        dao.allProducts().firstOrNull { it.source == Source.OWN && it.name == i.name && it.brand == i.brand && it.unit == i.unit && !it.nutrition.differsFrom(i.nutrition) }?.let { p ->
+            if (p.archived) dao.update(p.copy(archived = false))
+            return p.id
+        }
+        val off = i.barcode != null
+        val id = dao.insert(
+            Product(
+                source = if (off) Source.OFF else Source.OWN, barcode = i.barcode, name = i.name, brand = i.brand, packaging = i.packaging, unit = i.unit,
+                nutrition = i.nutrition, servingSize = i.servingSize, imageUrl = if (off) i.imageUrl else null, createdAt = System.currentTimeMillis(),
+                // Noch nie geprüft: Beim nächsten Vergleich mit der Datenbank fallen falsche Werte auf.
+                baseline = if (off) json.encodeToString(i.nutrition) else null, checkedAt = 0,
+                aisle = Aisle.entries.firstOrNull { it.name == i.aisle }?.name ?: Aisle.OTHER.name, hints = i.hints.orEmpty(),
+            ),
+        )
+        if (off) fresh += id
+        return id
     }
 
     // ---------- Quartalsprüfung ----------

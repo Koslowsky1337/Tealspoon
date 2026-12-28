@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import app.tealspoon.MEALS
 import app.tealspoon.MainVm
 import app.tealspoon.PLAN_DAYS
 import app.tealspoon.core.Achievements
+import app.tealspoon.core.BackupRule
 import app.tealspoon.core.DaySum
 import app.tealspoon.core.Overview
 import app.tealspoon.core.Periods
@@ -54,6 +56,7 @@ import app.tealspoon.data.SportEntry
 import app.tealspoon.daySum
 import app.tealspoon.today
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
 import java.util.Locale
@@ -119,11 +122,11 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
                 Heading(when (view) { 0 -> dayTitle(day); 1 -> weekTitle(day); else -> date(day).format(monthName) }, T.h1, fit = true)
                 Txt(when (view) { 0 -> date(day).format(dayLong); 1 -> rangeText(range.first, range.last); else -> "${date(day).year}" }, T.body, C.Soft)
             }
-            RoundButton(I.Info, "Hilfe", { go("help") })
-            RoundButton(I.Trophy, "Erfolge", { go("achievements") })
+            RoundButton(I.Info, "Hilfe", { go("help") }, Modifier.spot("help"))
+            RoundButton(I.Trophy, "Erfolge", { go("achievements") }, Modifier.spot("trophy"))
             RoundButton(I.Settings, "Einstellungen", { go("settings") })
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.spot("range"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Segments(listOf("Tag", "Woche", "Monat"), view, { v ->
                 // Zurück zum Tag heißt zurück zu heute, solange heute im gezeigten Zeitraum liegt.
                 if (v == 0 && today() in range) vm.day.value = today()
@@ -131,7 +134,7 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
             }, Modifier.weight(1f))
             val unit = when (view) { 0 -> "Tag"; 1 -> "Woche"; else -> "Monat" }
             RoundButton(I.Back, if (view == 1) "Vorherige Woche" else "Vorheriger $unit", { step(-1) })
-            RoundButton(I.Next, if (view == 1) "Nächste Woche" else "Nächster $unit", { step(1) }, enabled = range.last < last)
+            RoundButton(I.Next, if (view == 1) "Nächste Woche" else "Nächster $unit", { step(1) }, Modifier.spot("next"), enabled = range.last < last)
         }
         when (view) {
             0 -> DayView(vm, day, diary, body, go)
@@ -154,10 +157,10 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
     // An kommenden Tagen geht es um den Plan, sonst um das Gegessene.
     val shown = if (future) planned else eaten
 
-    if (day == today() && body.checkDue(day)) CheckCard(vm, body, go)
+    if (day == today()) NewsCard(vm, body, diary, go)
 
     if (plan == null || !plan.adult) {
-        LabelCard {
+        LabelCard(Modifier.spot("label")) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Txt(fmt(shown.sumOf { it.kcal }), T.big, C.Ink); Txt(if (future) "kcal geplant" else "kcal gegessen", T.strong, C.Ink, Modifier.padding(bottom = 5.dp))
             }
@@ -174,10 +177,10 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
         }
     } else {
         DayLabel(eaten, planned, plan.target, plan.sport, future)
-        NutrientGrid(remember(diary, body, day) { nutrientState(day..day, diary, body) }) { go("nutrients") }
+        Box(Modifier.spot("nutrients")) { NutrientGrid(remember(diary, body, day) { nutrientState(day..day, diary, body) }) { go("nutrients") } }
     }
 
-    if (!future) SportCard(vm, body, day)
+    if (!future) Box(Modifier.spot("sport")) { SportCard(vm, body, day) }
     if (future && entries.isEmpty()) Hint("Plane hier dein Essen. Es zählt erst mit, wenn du es an dem Tag abhakst.")
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -189,7 +192,7 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
             val list = entries.filter { it.meal == i }
             val sum = list.filter { it.planned == future }
             Column {
-                Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (future) "$name planen" else "$name eintragen") { go("pick/diary/$day/$i") }, verticalAlignment = Alignment.CenterVertically) {
+                Row((if (i == 0) Modifier.spot("meal") else Modifier).fillMaxWidth().clickable(onClickLabel = if (future) "$name planen" else "$name eintragen") { go("pick/diary/$day/$i") }, verticalAlignment = Alignment.CenterVertically) {
                     Heading(name, modifier = Modifier.weight(1f))
                     if (sum.isNotEmpty()) Txt("${fmt(sum.sumOf { it.kcal })} kcal, ${fmt(sum.sumOf { it.protein })} g", T.body, C.Soft)
                     Icon(I.Plus, null, tint = C.Teal, modifier = Modifier.padding(start = 10.dp, top = 11.dp, bottom = 11.dp).size(24.dp))
@@ -214,15 +217,18 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
     if (copying) CopySheet(day, entries.size, { copying = false }) { vm.copyDay(day, it); copying = false }
     editing?.let { e ->
         val per = if (e.amount > 0) 1.0 / e.amount else 0.0
-        AmountSheet(
+        val extra = when {
+            future -> null
+            e.planned -> "Als gegessen abhaken" to { vm.markEaten(listOf(e)); editing = null }
+            day == today() -> "Nur geplant" to { vm.markPlanned(e); editing = null }
+            else -> null
+        }
+        if (e.quick) QuickSheet(e.name, e.meal, "Änderung speichern", { editing = null }, e, extra = extra, onDelete = { vm.delete(e); editing = null }) { name, kcal, protein, m ->
+            vm.changeQuick(e, name, kcal, protein, m); editing = null
+        } else AmountSheet(
             title = e.name, unit = if (e.unit == "Portion") "Portionen" else e.unit, start = e.amount, meal = e.meal, quick = emptyList(),
             totals = { a -> Totals(e.kcal * per * a, e.protein * per * a) }, confirm = "Änderung speichern", onClose = { editing = null },
-            extra = when {
-                future -> null
-                e.planned -> "Als gegessen abhaken" to { vm.markEaten(listOf(e)); editing = null }
-                day == today() -> "Nur geplant" to { vm.markPlanned(e); editing = null }
-                else -> null
-            },
+            extra = extra,
             onDelete = { vm.delete(e); editing = null },
         ) { a, m -> vm.changeAmount(e, a, m); editing = null }
     }
@@ -240,12 +246,29 @@ private fun EntryRow(e: DiaryEntry, canTick: Boolean, tick: () -> Unit, open: ()
             val faded = e.planned && canTick
             Column(Modifier.weight(1f)) {
                 Txt(e.name, T.body, if (faded) C.Soft else C.Text, maxLines = 2)
-                Txt(amountText(e.amount, e.unit) + if (faded) ", geplant" else "", T.small, C.Soft)
+                Txt((if (e.quick) "Schnelleintrag" else amountText(e.amount, e.unit)) + if (faded) ", geplant" else "", T.small, C.Soft)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Txt(fmt(e.kcal), T.num, if (faded) C.Soft else C.Text)
-                Txt("${fmt(e.protein, 1)} g", T.num.copy(fontSize = T.small.fontSize), if (faded) C.Soft else C.Leaf)
+                if (!e.quick || e.protein > 0) Txt("${fmt(e.protein, 1)} g", T.num.copy(fontSize = T.small.fontSize), if (faded) C.Soft else C.Leaf)
             }
+        }
+    }
+}
+
+/** Höchstens ein Hinweis auf einmal, der wichtigste zuerst. */
+@Composable
+private fun NewsCard(vm: MainVm, body: BodyState, diary: List<DiaryEntry>, go: (String) -> Unit) {
+    val update by vm.update.collectAsStateWithLifecycle()
+    val changes by vm.prefs.changes.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis()
+    val first = remember(diary) { diary.firstOrNull { !it.planned }?.let { LocalDate.ofEpochDay(it.day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() } }
+    key(changes) {
+        val p = vm.prefs
+        when {
+            update.found != null && now > p.updateHiddenUntil -> UpdateCard(vm, update)
+            body.checkDue(today()) -> CheckCard(vm, body, go)
+            BackupRule.due(now, p.backupAt, first, p.backupUri != null, p.backupFailedAt > 0, p.backupHiddenUntil) -> BackupCard(vm, go)
         }
     }
 }
@@ -276,7 +299,7 @@ private fun DayLabel(eaten: List<DiaryEntry>, planned: List<DiaryEntry>, target:
     val sum = eaten.sumOf { it.kcal }
     val plan = planned.sumOf { it.kcal }
     val left = target - sum
-    LabelCard {
+    LabelCard(Modifier.spot("label")) {
         Ends {
             Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Txt(fmt(if (future) plan else kotlin.math.abs(left)), T.big, C.Ink)

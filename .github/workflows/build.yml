@@ -99,4 +99,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${GITHUB_RUN_NUMBER}" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 1.0.${GITHUB_RUN_NUMBER}" --notes "Automatisch gebaut. **Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** zum Ausprobieren, mit Testbereich in den Einstellungen.$(cat hinweis.txt)"
+          # Die Zeilen mit "- " aus NEU.md zeigt die App als Neuigkeiten an.
+          { cat NEU.md; echo; echo "**Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** zum Ausprobieren, mit Testbereich in den Einstellungen.$(cat hinweis.txt)"; } > notizen.md
+          # Erst einmal als Vorabversion. Die App bietet nur stabile Versionen an, dazu wird sie nach den Prüfungen mit "Als stabil veröffentlichen".
+          gh release create "v1.1.${GITHUB_RUN_NUMBER}" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 1.1.${GITHUB_RUN_NUMBER}" --notes-file notizen.md --prerelease

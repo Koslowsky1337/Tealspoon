@@ -47,6 +47,10 @@ class Bls(private val context: Context) {
         context.assets.open("bls.tsv").bufferedReader().useLines { lines -> group(lines.mapNotNull(::parse).toList()) }
     }
 
+    private val codes: Map<String, BlsFood> by lazy { foods.flatMap { it.foods }.associateBy { it.code } }
+
+    fun byCode(code: String): BlsFood? = codes[code]
+
     fun search(query: String, limit: Int = 60): List<BlsGroup> = search(foods, query, limit)
 
     companion object {

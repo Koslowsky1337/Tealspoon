@@ -117,6 +117,62 @@ class DataTest {
         assertEquals("\"'=1+1\"", Backup.csvText("=1+1"))
     }
 
+    // ---------- Geteilte Rezepte ----------
+
+    private val flour = Product(id = 1, source = Source.BLS, blsCode = "C131000", name = "Mehl", nutrition = Nutrition(348.0, 10.0))
+    private val milk = Product(id = 2, source = Source.OFF, barcode = "4000540000108", name = "Milch", brand = "Hof", unit = "ml", nutrition = Nutrition(65.0, 3.4, 3.5), imageUrl = "https://images.openfoodfacts.org/a.jpg", hints = "a|b")
+
+    @Test fun recipeRoundTrip() {
+        val r = Recipe(id = 7, name = "Pfannkuchen", portions = 3, cookedWeight = 800.0, steps = "Rühren\nBacken")
+        val text = RecipeFile.write(r, listOf(RecipeItem(recipeId = 7, productId = 1, amount = 250.0), RecipeItem(recipeId = 7, productId = 2, amount = 500.0), RecipeItem(recipeId = 7, productId = 99, amount = 1.0)), listOf(flour, milk).associateBy { it.id })
+        val x = RecipeFile.read(text)!!
+        assertEquals("Pfannkuchen", x.name); assertEquals(3, x.portions); assertEquals(800.0, x.cookedWeight!!, 0.0); assertEquals(r.steps, x.steps)
+        assertEquals(listOf("Mehl", "Milch"), x.items.map { it.name }); assertEquals("C131000", x.items[0].blsCode)
+        x.items[1].let { assertEquals(milk.barcode, it.barcode); assertEquals("ml", it.unit); assertEquals(milk.nutrition, it.nutrition); assertEquals(milk.imageUrl, it.imageUrl) }
+        assertFalse("private Angaben", "createdAt" in text || "imageFile" in text)
+    }
+
+    @Test fun foreignRecipeIsChecked() {
+        fun file(item: String, more: String = "") = """{"tealspoon":1,"name":"X","portions":2,"items":[$item]$more}"""
+        val good = """{"amount":5,"name":"Y","nutrition":{"kcal":100,"protein":1}}"""
+        assertNotNull(RecipeFile.read(file(good, ""","neu":1""")))
+        for (bad in listOf(
+            "", "kein json", "[]", "{}", file(""), file(good).replace("\"tealspoon\":1", "\"tealspoon\":2"), file(good).replace("\"X\"", "\" \""),
+            file(good.replace("100", "-1")), file(good.replace("100", "5000")), file(good.replace(":5,", ":-5,")), file(good.replace("\"protein\":1", "\"protein\":101")), file(List(101) { good }.joinToString(",")),
+        )) assertNull(bad.take(60), RecipeFile.read(bad))
+        // Fremde Adressen, falsche Barcodes und unbekannte Quellen fallen heraus, das Rezept bleibt brauchbar.
+        val x = RecipeFile.read(file("""{"amount":5,"name":"Y\\n Z","unit":"kg","source":"OFF","barcode":"4000540000109","imageUrl":"https://boese.example/openfoodfacts.org/a.jpg","nutrition":{"kcal":100,"protein":1}}"""))!!.items.single()
+        assertEquals("Y Z", x.name); assertEquals("g", x.unit); assertNull(x.barcode); assertNull(x.imageUrl); assertEquals(Source.OWN, x.source)
+    }
+
+    @Test fun recipeFileNames() {
+        assertEquals("Rezept Käse-Spätzle 2 Art.json", RecipeFile.fileName("Käse-Spätzle: 2. Art!"))
+        assertEquals("Rezept Tealspoon.json", RecipeFile.fileName("../ /"))
+    }
+
+    // ---------- Neue Versionen ----------
+
+    private val release = """{"tag_name":"v1.1.40","prerelease":false,"body":"Neu:\\r\\n- Erstes\\r\\n- **Zweites**\\r\\n\\r\\nAutomatisch gebaut.","assets":[
+        {"name":"Tealspoon-Test.apk","size":30,"digest":"sha256:ab","browser_download_url":"https://github.com/Koslowsky1337/Tealspoon/releases/download/v1.1.40/Tealspoon-Test.apk"},
+        {"name":"Tealspoon.apk","size":20,"digest":"sha256:cd","browser_download_url":"https://github.com/Koslowsky1337/Tealspoon/releases/download/v1.1.40/Tealspoon.apk"}]}"""
+
+    @Test fun releaseIsRead() {
+        val u = Updates.parse(release, test = false)!!
+        assertEquals("1.1.40", u.version); assertEquals(40, u.code); assertEquals(listOf("Erstes", "Zweites"), u.news); assertEquals(20, u.size); assertEquals("cd", u.sha256)
+        assertEquals(30, Updates.parse(release, test = true)!!.size)
+        assertNull("fremde Adresse", Updates.parse(release.replace("https://github.com/Koslowsky1337", "https://github.com/jemand"), false))
+        assertNull("keine App dabei", Updates.parse(release.replace("Tealspoon.apk", "etwas.apk"), false))
+        assertNull(Updates.parse("""{"message":"API rate limit exceeded"}""", false)); assertNull(Updates.parse("<html>", false))
+    }
+
+    @Test fun liveRelease() {
+        assumeTrue(System.getenv("LIVE_API") == "1")
+        val text = java.net.URL("https://api.github.com/repos/${Updates.REPO}/releases/latest").openStream().use { it.readBytes().decodeToString() }
+        val u = Updates.parse(text, test = false)
+        println("LIVE Update -> $u")
+        assertTrue("$u", u != null && u.code >= 35 && u.sha256?.length == 64 && u.size > 5_000_000)
+    }
+
     /** Fragt die echte Schnittstelle ab. Läuft nur, wenn LIVE_API gesetzt ist. */
     @Test fun liveApi() {
         assumeTrue(System.getenv("LIVE_API") == "1")

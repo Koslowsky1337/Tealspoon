@@ -40,6 +40,7 @@ import app.tealspoon.core.Science
 import app.tealspoon.core.Sport
 import app.tealspoon.core.Sports
 import app.tealspoon.core.Totals
+import app.tealspoon.data.DiaryEntry
 import app.tealspoon.data.SportEntry
 import app.tealspoon.data.searchKey
 import app.tealspoon.today
@@ -94,6 +95,33 @@ fun AmountSheet(
             if (extra != null) LineButton(extra.first, extra.second, Modifier.fillMaxWidth())
             if (onDelete != null) LineButton(deleteText, onDelete, Modifier.fillMaxWidth(), color = C.Warn)
         }
+    }
+}
+
+/** Nur Name und Kalorien. entry: ein vorhandener Eintrag, sonst wird ein neuer angelegt, vielleicht nach dem Vorbild [like]. */
+@Composable
+fun QuickSheet(
+    name: String, meal: Int, confirm: String, onClose: () -> Unit, entry: DiaryEntry? = null, like: DiaryEntry? = entry,
+    extra: Pair<String, () -> Unit>? = null, onDelete: (() -> Unit)? = null, onConfirm: (String, Double, Double, Int) -> Unit,
+) = Sheet(onClose) {
+    var what by remember { mutableStateOf(like?.name ?: name) }
+    var kcal by remember { mutableStateOf(plain(like?.kcal?.let { kotlin.math.round(it) })) }
+    var protein by remember { mutableStateOf(plain(like?.protein?.takeIf { it > 0 })) }
+    var m by remember { mutableIntStateOf(entry?.meal ?: meal) }
+    val energy = parseNumber(kcal) ?: 0.0
+    val high = energy > 10_000
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Heading(if (entry == null) "Schnelleintrag" else "Eintrag ändern", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
+        if (entry == null) Txt("Wenn es keinen Barcode gibt, zum Beispiel im Restaurant. Eine Schätzung reicht.", T.body, C.Body)
+        Field("Name", what, { what = it.take(80) }, (if (what.isEmpty()) rememberAutoFocus() else Modifier).fillMaxWidth())
+        FieldPair(
+            { Field("Kalorien", kcal, { kcal = it }, it, number = true, suffix = "kcal", error = if (high) "Zu hoch" else null) },
+            { Field("Eiweiß", protein, { protein = it }, it, number = true, suffix = "g", hint = "Freiwillig", last = true) },
+        )
+        Chips { MEALS.forEachIndexed { i, l -> Chip(l, m == i, { m = i }) } }
+        MainButton(confirm, { onConfirm(what.trim(), energy, parseNumber(protein) ?: 0.0, m) }, Modifier.fillMaxWidth(), enabled = what.isNotBlank() && energy > 0 && !high)
+        if (extra != null) LineButton(extra.first, extra.second, Modifier.fillMaxWidth())
+        if (onDelete != null) LineButton("Eintrag löschen", onDelete, Modifier.fillMaxWidth(), color = C.Warn)
     }
 }
 

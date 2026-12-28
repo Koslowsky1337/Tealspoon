@@ -39,7 +39,8 @@ object Help {
             "today", I.Today, "Heute", "Essen eintragen und ändern",
             listOf(
                 "Die große Zahl oben zeigt, wie viele Kalorien du heute noch übrig hast.",
-                "Das Plus bei einer Mahlzeit trägt etwas ein: aus deinem Vorrat, deinen Rezepten oder der Datenbank.",
+                "Das Plus bei einer Mahlzeit trägt etwas ein: aus deinem Vorrat, deinen Rezepten oder der Datenbank. Was du oft isst, steht oben, mit der letzten Menge.",
+                "„Schnelleintrag“ braucht nur Name und Kalorien, zum Beispiel im Restaurant.",
                 "Tippe auf einen Eintrag, um Menge oder Mahlzeit zu ändern oder ihn zu löschen.",
                 "Ein Tipp auf die Nährstoffe erklärt sie.",
             ),
@@ -115,6 +116,15 @@ object Help {
             button = "Rezepte öffnen", open = { _, go -> go("recipes") },
         ),
         HelpTopic(
+            "share", I.Out, "Rezepte teilen", "Mit Familie und Freunden",
+            listOf(
+                "Öffne ein Rezept und tippe oben auf „Rezept teilen“.",
+                "Wähle „An Tealspoon schicken“ und dann den Chat.",
+                "Wer die Datei bekommt, tippt sie an und übernimmt das Rezept mit allen Zutaten.",
+            ),
+            ordered = true, note = "Öffnet sich die Datei nicht, speichere sie und tippe unter „Rezepte“ ganz unten auf „Rezept aus Datei übernehmen“.",
+        ),
+        HelpTopic(
             "body", I.Person, "Körper", "Bedarf, Ziel und Gewicht",
             listOf(
                 "Aus deinen Angaben berechnet die App deinen Tagesbedarf. Die Formeln stehen unter „So wird gerechnet“.",
@@ -135,7 +145,8 @@ object Help {
         HelpTopic(
             "backup", I.Settings, "Backup und Tabelle", "Daten sichern oder in Excel öffnen",
             listOf(
-                "Alle Daten liegen nur auf diesem Handy. Speichere ab und zu ein Backup, am besten in deiner Cloud.",
+                "Alle Daten liegen nur auf diesem Handy. Richte deshalb das automatische Backup ein.",
+                "Dafür wählst du einmal einen Ort, zum Beispiel Google Drive. Danach sichert die App jeden Tag, an dem sich etwas geändert hat.",
                 "Auf einem neuen Handy spielst du es gleich bei der Einrichtung ein.",
                 "„Tagebuch für Excel speichern“ macht aus deinen Einträgen eine Tabelle.",
             ),
@@ -146,6 +157,15 @@ object Help {
             listOf("Du sammelst sie beim Benutzen. Alle stehen hinter dem Pokal auf der Startseite."),
             button = "Erfolge öffnen", open = { _, go -> go("achievements") },
         ),
+        HelpTopic(
+            "update", I.Clock, "Neue Versionen", "Die App aktuell halten",
+            listOf(
+                "Einmal am Tag sieht die App nach, ob es eine neue Version gibt. Dann steht auf der Startseite ein Hinweis.",
+                "„Herunterladen und installieren“ erledigt den Rest. Deine Daten bleiben erhalten.",
+                "Beim ersten Mal fragt Android, ob Tealspoon Apps installieren darf. Erlaube es und geh zurück in die App.",
+            ),
+            button = "Einstellungen öffnen", open = { _, go -> go("settings") },
+        ),
     )
 }
 
@@ -153,10 +173,17 @@ object Help {
 @Composable
 fun HelpScreen(vm: MainVm, topic: String?, back: () -> Unit, go: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(topic) }
-    val list = rememberLazyListState(Help.topics.indexOfFirst { it.key == topic }.coerceAtLeast(0))
+    val list = rememberLazyListState(Help.topics.indexOfFirst { it.key == topic } + 1)  // davor steht der Rundgang
     Column(Modifier.fillMaxSize()) {
         TopLine("So geht's", back)
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), list) {
+            item(key = "guide") {
+                Column(Modifier.padding(top = 4.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Txt("Der Rundgang zeigt dir alles in etwa zwei Minuten. Darunter kannst du einzelne Themen nachlesen.", T.body, C.Body)
+                    MainButton("Rundgang starten", { vm.startGuide(); go("today") }, Modifier.fillMaxWidth())
+                }
+                Rule()
+            }
             items(Help.topics, key = { it.key }) { t ->
                 val on = open == t.key
                 Column(Modifier.padding(bottom = if (on) 18.dp else 0.dp)) {

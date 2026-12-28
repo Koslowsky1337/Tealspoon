@@ -41,6 +41,9 @@ object C {
     val Planned = Color(0xFF6FAA9C)
     val Ink = Color(0xFF06302F)
     val InkSoft = Color(0xFF2F5A57)
+
+    // Abgedunkelte Seite im Rundgang
+    val Shade = Color(0xD9021516)
 }
 
 val Barlow = FontFamily(

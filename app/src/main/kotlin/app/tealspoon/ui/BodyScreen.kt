@@ -81,7 +81,7 @@ fun BodyScreen(vm: MainVm, start: Int, go: (String) -> Unit) {
             GapW(6.dp)
             RoundButton(I.Settings, "Einstellungen und Backup", { go("settings") })
         }
-        Segments(listOf("Bedarf", "Gewicht", "Sport"), tab, { tab = it })
+        Segments(listOf("Bedarf", "Gewicht", "Sport"), tab, { tab = it }, Modifier.spot("body"))
         if (body.loaded) when (tab) {
             0 -> NeedTab(vm, body, go)
             1 -> WeightTab(vm, body)

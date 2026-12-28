@@ -1,0 +1,26 @@
+name: Als stabil veröffentlichen
+
+# Macht aus einer geprüften Vorabversion die Version, die alle bekommen: Die App bietet sie dann als Update an.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, zum Beispiel 1.1.40"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  stabil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Freigeben
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::So sieht keine Version aus."; exit 1; }
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx Tealspoon.apk || { echo "::error::In dieser Version fehlt Tealspoon.apk."; exit 1; }
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest

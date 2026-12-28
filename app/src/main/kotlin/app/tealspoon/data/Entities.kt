@@ -109,13 +109,22 @@ data class DiaryEntry(
     val fiber: Double? = null,
     val salt: Double? = null,
 ) {
+    /** Nur Name und Kalorien, ohne Produkt und Menge. */
+    val quick: Boolean get() = unit == QUICK
+
+    /** Dasselbe Essen hat denselben Schlüssel, egal wann es eingetragen wurde. */
+    val habitKey: String get() = productId?.let { "p$it" } ?: recipeId?.let { "r$it" } ?: "q$name"
+
     fun item() = Intake.Item(
         name, kcal,
-        mapOf(
+        // Beim Schnelleintrag ist außer den Kalorien nichts bekannt, null ist dann ehrlicher als 0 g.
+        if (quick) mapOf(Nutrient.PROTEIN to protein.takeIf { it > 0 }) else mapOf(
             Nutrient.PROTEIN to protein, Nutrient.FAT to fat, Nutrient.CARBS to carbs,
             Nutrient.SAT_FAT to satFat, Nutrient.SUGAR to sugar, Nutrient.FIBER to fiber, Nutrient.SALT to salt,
         ),
     )
+
+    companion object { const val QUICK = "" }
 }
 
 @Serializable

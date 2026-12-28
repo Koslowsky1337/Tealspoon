@@ -17,28 +17,37 @@ import app.tealspoon.core.Science
 import app.tealspoon.core.Sports
 import app.tealspoon.core.Stats
 import app.tealspoon.core.Totals
+import app.tealspoon.data.AutoBackup
 import app.tealspoon.data.Backup
+import app.tealspoon.data.BackupWorker
 import app.tealspoon.data.BlsFood
 import app.tealspoon.data.CheckWorker
 import app.tealspoon.data.Counter
+import app.tealspoon.data.DAY_MS
 import app.tealspoon.data.DiaryEntry
 import app.tealspoon.data.OffProduct
 import app.tealspoon.data.Product
 import app.tealspoon.data.Profile
 import app.tealspoon.data.Recipe
+import app.tealspoon.data.RecipeFile
 import app.tealspoon.data.RecipeItem
 import app.tealspoon.data.RecipeWithItems
 import app.tealspoon.data.Repo
 import app.tealspoon.data.ScanResult
+import app.tealspoon.data.SharedRecipe
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
 import app.tealspoon.data.SportDay
 import app.tealspoon.data.SportEntry
 import app.tealspoon.data.SportReminder
 import app.tealspoon.data.Unlocked
+import app.tealspoon.data.Update
 import app.tealspoon.data.WeightEntry
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDate
 import java.time.Period
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +66,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 fun today(): Long = LocalDate.now().toEpochDay()
 
@@ -121,6 +132,12 @@ data class SeriesItem(val barcode: String, val name: String, val state: SeriesSt
 
 data class SeriesUi(val busy: Boolean = false, val items: List<SeriesItem> = emptyList())
 
+/** recipe null: Die Datei war kein Rezept. */
+class Incoming(val recipe: SharedRecipe?)
+
+/** progress läuft von 0 bis 1. file ist fertig geladen und geprüft. */
+data class UpdateUi(val found: Update? = null, val searching: Boolean = false, val progress: Float? = null, val file: File? = null, val message: String? = null)
+
 data class CheckUi(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val message: String? = null)
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -167,6 +184,16 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
 
     /** Ziel aus einer angetippten Benachrichtigung, siehe [app.tealspoon.data.Open]. */
     val open = MutableStateFlow<String?>(null)
+    /** Schritt im Rundgang, null: läuft nicht. Nach der ersten Einrichtung beginnt er von selbst. */
+    val guide = MutableStateFlow(if (repo.prefs.guide == 1L) 0 else null)
+
+    fun startGuide() { showToday(); guide.value = 0 }
+
+    fun endGuide() { guide.value = null; repo.prefs.guide = 0; showToday() }
+
+    /** Ein Rezept, das jemand geschickt hat und das noch angenommen werden muss. */
+    val incoming = MutableStateFlow<Incoming?>(null)
+
     /** Auswahl in der Produktliste: 0 alle, 1 zu prüfen, 2 ohne Barcode. */
     val productFilter = MutableStateFlow(0)
 
@@ -313,6 +340,15 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         )
     }
 
+    /** Nur Name und Kalorien, zum Beispiel im Restaurant. */
+    fun eatQuick(name: String, kcal: Double, protein: Double, meal: Int, day: Long) = viewModelScope.launch {
+        add(DiaryEntry(day = day, meal = meal, name = name, amount = 1.0, unit = DiaryEntry.QUICK, kcal = 0.0, protein = 0.0), Totals(kcal, protein))
+    }
+
+    fun changeQuick(e: DiaryEntry, name: String, kcal: Double, protein: Double, meal: Int) = viewModelScope.launch {
+        dao.update(e.copy(name = name, kcal = kcal, protein = protein, meal = meal))
+    }
+
     fun markEaten(list: List<DiaryEntry>) = viewModelScope.launch {
         list.forEach { dao.update(it.copy(planned = false)) }
         repo.count(Counter.PLANNED_EATEN, list.size)
@@ -406,8 +442,10 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
 
     fun finishSetup() = viewModelScope.launch {
         dao.upsert((dao.profileNow() ?: Profile()).copy(setupDone = true, confirmedAt = today()))
+        repo.prefs.guide = 1
         showToday()
         setup.value = false
+        guide.value = 0
     }
 
     /** Die Angaben stimmen noch. Die nächste Nachfrage kommt nach dem eingestellten Abstand. */
@@ -441,7 +479,32 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
     fun writeBackup(uri: Uri, done: (Boolean) -> Unit) = file(done) {
         tealspoon.contentResolver.openOutputStream(uri, "wt")!!.use { backup.write(it) }
         repo.count(Counter.BACKUPS)
+        repo.prefs.backupAt = System.currentTimeMillis()
         true
+    }
+
+    val prefs = repo.prefs
+    private val auto = AutoBackup(tealspoon, repo)
+    /** Es wird gerade gesichert. */
+    val saving = MutableStateFlow(false)
+
+    fun startAutoBackup(uri: Uri, done: (Boolean) -> Unit) = saveNow(done) { auto.start(uri).also { schedule() } }
+
+    fun runAutoBackup(done: (Boolean) -> Unit) = saveNow(done) { auto.run(force = true) }
+
+    fun stopAutoBackup() {
+        auto.stop()
+        schedule()
+    }
+
+    /** Im Selbsttest gibt es eigene Einstellungen. Der Hintergrunddienst richtet sich immer nach den echten. */
+    private fun schedule() = BackupWorker.schedule(tealspoon, tealspoon.repo.prefs.backupUri != null)
+
+    private fun saveNow(done: (Boolean) -> Unit, block: suspend () -> Boolean) = viewModelScope.launch {
+        if (saving.value) return@launch
+        saving.value = true
+        val ok = try { block() } finally { saving.value = false }
+        done(ok)
     }
 
     fun readBackup(uri: Uri, done: (Boolean) -> Unit) = file(done) {
@@ -461,6 +524,97 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         DebugTools.log("Datei gespeichert oder gelesen: $ok")
         done(ok)
     }
+
+    // ---------- Rezepte verschicken und annehmen ----------
+
+    /** Legt das Rezept als Datei bereit. Der Aufrufer reicht sie an die App weiter, die man danach auswählt. */
+    suspend fun recipeFile(r: RecipeWithItems): File = withContext(Dispatchers.IO) {
+        val dir = File(tealspoon.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        File(dir, RecipeFile.fileName(r.recipe.name)).apply { writeText(RecipeFile.write(r.recipe, r.items, allProducts.value.associateBy { it.id })) }
+    }
+
+    /** Liest eine Datei, die jemand geschickt hat. Übernommen wird erst nach einem Blick darauf. */
+    fun receive(uri: Uri) = viewModelScope.launch {
+        val recipe = withContext(Dispatchers.IO) {
+            runCatching {
+                tealspoon.contentResolver.openInputStream(uri)!!.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    while (out.size() <= RecipeFile.MAX_BYTES) { val n = input.read(buffer); if (n < 0) break; out.write(buffer, 0, n) }
+                    if (out.size() > RecipeFile.MAX_BYTES) null else RecipeFile.read(out.toByteArray().decodeToString())
+                }
+            }.onFailure { DebugTools.log("Rezeptdatei: $it") }.getOrNull()
+        }
+        incoming.value = Incoming(recipe)
+    }
+
+    fun takeRecipe(r: SharedRecipe, done: (Long) -> Unit) = viewModelScope.launch {
+        val i = repo.importRecipe(r)
+        done(i.recipeId)
+        i.newProducts.forEach { repo.fetchImage(it) }
+    }
+
+    // ---------- Neue Versionen ----------
+
+    val update = MutableStateFlow(UpdateUi())
+    private val updateJson = Json { ignoreUnknownKeys = true }
+    private var loading: Job? = null
+
+    /** Was beim letzten Nachsehen gefunden wurde. Ist die App inzwischen neuer, wird aufgeräumt. */
+    private fun knownUpdate() {
+        val u = prefs.updateFound?.let { runCatching { updateJson.decodeFromString<Update>(it) }.getOrNull() } ?: return
+        if (u.code > repo.updates.installed) update.value = UpdateUi(u, file = repo.updates.ready(u))
+        else { prefs.updateFound = null; repo.updates.clean() }
+    }
+
+    /** Beim Öffnen der App, höchstens einmal am Tag. Klappt es nicht, bleibt es still. */
+    fun lookForUpdate() {
+        if (System.currentTimeMillis() - prefs.updateCheckedAt > DAY_MS) searchUpdate(quiet = true)
+    }
+
+    fun searchUpdate(quiet: Boolean = false) = viewModelScope.launch {
+        val now = update.value
+        if (now.searching || now.progress != null) return@launch
+        if (!quiet) update.value = now.copy(searching = true, message = null)
+        val r = runCatching { repo.updates.latest() }.onFailure { DebugTools.log("Update-Suche: $it") }
+        val u = r.getOrNull()
+        if (update.value.progress != null) return@launch
+        if (u != null) {
+            prefs.updateCheckedAt = System.currentTimeMillis()
+            val newer = u.code > repo.updates.installed
+            prefs.updateFound = if (newer) updateJson.encodeToString(u) else null
+            update.value = if (newer) UpdateUi(u, file = repo.updates.ready(u)) else UpdateUi(message = if (quiet) null else "Du hast die neueste Version.")
+        } else update.value = now.copy(searching = false, message = if (quiet) null else "GitHub ist gerade nicht erreichbar. Versuche es später noch einmal.")
+    }
+
+    /** Laden, prüfen und an Android übergeben. Ist die Datei schon da, geht es gleich weiter. */
+    fun loadUpdate(install: (File) -> Unit) {
+        val u = update.value.found ?: return
+        repo.updates.ready(u)?.let { update.value = UpdateUi(u, file = it); install(it); return }
+        if (update.value.progress != null) return
+        update.value = UpdateUi(u, progress = 0f)
+        loading = viewModelScope.launch {
+            try {
+                val f = repo.updates.download(u) { p -> update.value = update.value.copy(progress = p) }
+                update.value = UpdateUi(u, file = f)
+                install(f)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugTools.log("Update laden: $e")
+                update.value = UpdateUi(u, message = "Das Herunterladen hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.")
+            }
+        }
+    }
+
+    fun stopLoading() {
+        loading?.cancel()
+        update.value = UpdateUi(update.value.found)
+    }
+
+    fun hideUpdate() { prefs.updateHiddenUntil = System.currentTimeMillis() + 3 * DAY_MS }
+
+    init { knownUpdate() }
 
     suspend fun awaitProduct(id: Long): Product? = allProducts.map { l -> l.firstOrNull { it.id == id } }.first { it != null }
 }

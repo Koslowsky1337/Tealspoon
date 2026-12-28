@@ -26,7 +26,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleDebug --console=plain
+      # Eine hohe Nummer, damit in den Prüfungen kein Hinweis auf eine neuere Version dazwischenkommt.
+      - run: GITHUB_RUN_NUMBER=8000 ./gradlew assembleDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: apk
@@ -57,9 +58,12 @@ jobs:
           node tools/schluessel/bauen.mjs --probe "$RUNNER_TEMP/probe/seite.html" "$RUNNER_TEMP/probe/SIGNATUR.txt"
           SIGNATUR="$(cat "$RUNNER_TEMP/probe/SIGNATUR.txt")"
           . tools/signatur.sh
-          for n in 1 2; do
-            GITHUB_RUN_NUMBER="$((9000 + n))" ./gradlew assembleRelease --console=plain
+          # v0 ist so alt, dass sie auf GitHub eine neuere Version findet.
+          n=0
+          for nummer in 3 9001 9002; do
+            GITHUB_RUN_NUMBER="$nummer" ./gradlew assembleRelease --console=plain
             cp app/build/outputs/apk/release/app-release.apk "v$n.apk"
+            n=$((n + 1))
           done
           rm -rf "$RUNNER_TEMP/probe" "$RUNNER_TEMP/release.jks"
           tools/apk_pruefen.sh update v1.apk v2.apk
@@ -82,7 +86,9 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 tools/ui_check.py v1.apk screens einrichtung update
+          script: |
+            python3 tools/ui_check.py v0.apk screens update_laden
+            python3 tools/ui_check.py v1.apk screens einrichtung update
       - name: Screenshots ablegen
         if: always()
         env:
@@ -106,7 +112,7 @@ jobs:
           - { id: koerper, name: Bedarf und Gewicht, features: bedarf gewicht }
           - { id: vorrat, name: Scannen und Vorrat, features: scannen ohne_barcode pruefung }
           - { id: alltag, name: "Tagebuch, Rezepte, Sport", features: tagebuch rezepte sport sport_nein_spaeter }
-          - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen }
+          - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen rezept_datei }
           - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung nachricht_nein drehen, bilder: "1" }
           - { id: alt, name: Android 8, features: testbereich bedarf rezept_neu, api: 26 }
     steps:

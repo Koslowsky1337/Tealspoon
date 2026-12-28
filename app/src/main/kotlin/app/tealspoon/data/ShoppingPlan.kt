@@ -12,7 +12,8 @@ object ShoppingPlan {
         // Ohne Produkt gibt es keine Nummer. Eine negative aus dem Namen fasst gleiche Einträge zusammen.
         fun unknown(e: DiaryEntry) = Need(-1L - (e.name + e.unit).hashCode().toLong().and(0xFFFFFFFFL), e.name, e.amount, e.unit, Aisle.OTHER)
 
-        return entries.flatMap { e ->
+        // Ein Schnelleintrag wie "Kantine" ist nichts, was man einkauft.
+        return entries.filter { !it.quick }.flatMap { e ->
             val recipe = e.recipeId?.let(recipeById::get)
             val product = e.productId?.let(byId::get)
             when {

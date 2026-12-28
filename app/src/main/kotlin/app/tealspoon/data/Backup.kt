@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -35,15 +36,17 @@ class Backup(private val repo: Repo) {
     private val json = Json { ignoreUnknownKeys = true }
     private val dao = repo.dao
 
-    suspend fun write(out: OutputStream) = withContext(Dispatchers.IO) {
+    /** Schreibt alles und liefert eine Prüfsumme des Inhalts. Gleiche Summe heißt: Seitdem hat sich nichts geändert. */
+    suspend fun write(out: OutputStream): String = withContext(Dispatchers.IO) {
         val data = BackupData(
             profile = dao.profileNow(), products = dao.allProducts(), recipes = dao.allRecipes(), recipeItems = dao.allItems(),
             diary = dao.allDiary(), weights = dao.allWeights(), sportDays = dao.allSportDays(), sportEntries = dao.allSportEntries(),
             unlocked = dao.allUnlocked(), counters = dao.allCounters(),
         )
+        val text = json.encodeToString(data).toByteArray()
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry("data.json"))
-            zip.write(json.encodeToString(data).toByteArray())
+            zip.write(text)
             zip.closeEntry()
             data.products.mapNotNull { it.imageFile }.forEach { name ->
                 val f = File(repo.imageDir, name)
@@ -54,6 +57,7 @@ class Backup(private val repo: Repo) {
                 }
             }
         }
+        MessageDigest.getInstance("SHA-256").digest(text).joinToString("") { "%02x".format(it) }
     }
 
     /**

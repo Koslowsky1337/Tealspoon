@@ -1,6 +1,6 @@
 # Tealspoon
 
-Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Essen planen, Einkaufsliste teilen, Kalorien und Nährstoffe im Blick behalten. Alle Daten bleiben auf dem Gerät. Ins Internet gehen nur Barcode-Abfragen und Produktbilder bei Open Food Facts. Der Knopf „Angebote“ öffnet zusätzlich marktguru.de im Browser, übergeben wird dabei nur der Suchbegriff.
+Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Essen planen, Einkaufsliste teilen, Kalorien und Nährstoffe im Blick behalten. Alle Daten bleiben auf dem Gerät. Ins Internet gehen nur Barcode-Abfragen und Produktbilder bei Open Food Facts und einmal am Tag die Frage an GitHub, ob es eine neue Version gibt. Der Knopf „Angebote“ öffnet zusätzlich marktguru.de im Browser, übergeben wird dabei nur der Suchbegriff.
 
 ## Installieren
 
@@ -9,6 +9,8 @@ Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Ess
 
 - **`Tealspoon.apk`** ist für den Alltag. Neue Versionen lassen sich immer darüber installieren. Bei jedem Bau wird das gegen die letzte Version geprüft, sonst erscheint sie nicht. Es gibt sie, sobald der eigene Signaturschlüssel hinterlegt ist.
 - **`Tealspoon-Test.apk`** ist zum Ausprobieren. Unter **Einstellungen** (Zahnrad) hat sie einen Testbereich mit Selbsttest, Checkliste, Beispieldaten und Protokoll. Der Selbsttest bedient jeden Bereich der App mit Beispieldaten in einem eigenen Fenster und stellt zum Schluss kleine Bildschirme und große Schrift nach. Ohne eigenen Signaturschlüssel kann sich ihre Signatur ändern, dann steht ein Hinweis beim Release.
+
+Ab Version 1.1 meldet die App neue Versionen selbst und lädt sie auf Knopfdruck. Angeboten werden nur stabile Versionen.
 
 Beide Apps lassen sich nebeneinander installieren, jede hat ihre eigenen Daten. Mit einem Backup kommen die Daten von der einen in die andere.
 
@@ -24,6 +26,12 @@ Dieses Repo ist öffentlich. Der Schlüssel entsteht deshalb auf dem eigenen Ger
 4. Beim nächsten Bau entsteht zusätzlich `Tealspoon.apk`.
 
 Geht der Schlüssel verloren, sind keine Updates mehr möglich, nur noch eine Neuinstallation. Nie ins Repo legen und niemandem schicken.
+
+## Neue Version veröffentlichen
+
+1. In `NEU.md` die Neuigkeiten eintragen, eine pro Zeile mit `- ` am Anfang. Die App zeigt sie beim Update an.
+2. Jeder Push auf `main` baut eine Vorabversion. Sie steht unter **Releases**, die App bietet sie aber noch niemandem an.
+3. **Actions → Als stabil veröffentlichen → Run workflow** mit der Versionsnummer. Ab dann bekommen alle den Hinweis.
 
 ## Aufbau
 

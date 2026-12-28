@@ -16,9 +16,13 @@ import app.tealspoon.core.Pal
 import app.tealspoon.core.RecipeMath
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sex
+import app.tealspoon.data.AutoBackup
+import app.tealspoon.data.DiaryEntry
 import app.tealspoon.data.Open
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
+import app.tealspoon.data.Update
+import app.tealspoon.ui.Guide
 import app.tealspoon.ui.Help
 import app.tealspoon.ui.WEEKDAYS
 import app.tealspoon.ui.fmt
@@ -26,6 +30,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.zip.ZipInputStream
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -92,9 +97,23 @@ object Tour {
             val expected = (10 * 82.0 + 6.25 * 178 - 5 * vm.body.value.ageOn(t)!! + 5) * 1.6 - 300
             if (abs(plan.target - expected) > .01) throw RobotError("Tagesziel ${plan.target} statt $expected")
             r.see("${fmt(expected)} kcal")
-            r.tap("Los geht's"); r.see("kcal übrig")
+            r.tap("Los geht's"); r.see("Kleiner Rundgang")
         }
         if (vm.setup.value) withContext(Dispatchers.Main) { vm.finishSetup(); delay(500) }
+        step("Rundgang") {
+            val steps = Guide.steps(true)
+            r.see("Kleiner Rundgang"); r.tap("Rundgang starten")
+            steps.drop(1).forEachIndexed { i, x ->
+                try {
+                    r.see(x.title); r.see(x.text); r.framed()
+                    if (x.title == "Scannen") { r.tap("Zurück"); r.see("Schnelleintrag"); r.framed(); r.tap("Weiter"); r.see(x.title); r.framed() }
+                } catch (e: RobotError) { throw RobotError("${x.title}: ${e.message}") }
+                r.tap(if (i == steps.size - 2) "Fertig" else "Weiter")
+            }
+            r.see("kcal übrig"); if (vm.guide.value != null || a.repo.prefs.guide != 0L) throw RobotError("Rundgang nicht beendet")
+            r.tap("Hilfe"); r.tap("Rundgang starten"); r.see("Kleiner Rundgang"); r.tap("Rundgang starten"); r.see("Dein Tag"); r.tap("Überspringen"); r.see("kcal übrig")
+        }
+        if (vm.guide.value != null) withContext(Dispatchers.Main) { vm.endGuide(); delay(300) }
         step("Alles noch leer") {
             r.see("${fmt(0.0)} gegessen"); r.tap("Produkte"); r.see("Noch nichts im Vorrat"); r.tap("Rezepte"); r.see("Noch kein Rezept"); r.tap("Heute")
             r.tap("Woche"); r.see("Noch keine Einträge in diesem Zeitraum"); r.see("Daraus macht die App eine Einkaufsliste"); r.tap("Monat"); r.see("0 von"); r.tap("Erfolge"); r.see("von ${Achievements.all.size}")
@@ -112,6 +131,34 @@ object Tour {
             r.until("Menge nicht geändert") { dao.allDiary().any { it.name == "Tomate, roh" && it.amount == 300.0 } }
             r.tap("Tomate, roh"); r.tap("Eintrag löschen")
             r.until("Eintrag nicht gelöscht") { dao.allDiary().none { it.name == "Tomate, roh" } }
+        }
+        step("Schnelleintrag") {
+            suspend fun entry(name: String) = dao.allDiary().filter { it.name == name }
+            r.tap("Mittagessen"); r.tap("Schnelleintrag"); r.locked("Eintragen"); r.write("Name", "Döner"); r.write("Kalorien", "20000"); r.see("Zu hoch"); r.locked("Eintragen")
+            r.write("Kalorien", "650"); r.write("Eiweiß", "32"); r.tap("Eintragen")
+            r.until("Eintrag fehlt oder falsch") { entry("Döner").singleOrNull()?.let { it.quick && it.kcal == 650.0 && it.protein == 32.0 && it.meal == 1 && !it.planned } == true }
+            r.tap("Döner"); r.see("Eintrag ändern"); r.write("Kalorien", "700"); r.tap("Änderung speichern"); r.until("nicht geändert") { entry("Döner").single().kcal == 700.0 }
+            // Gesucht und nicht gefunden: der Name ist schon ausgefüllt.
+            r.tap("Mittagessen"); r.write("Apfel, Reis, Skyr", "Kantine Tagesgericht"); r.tap("Schnelleintrag"); r.write("Kalorien", "550"); r.tap("Eintragen")
+            r.until("Name nicht übernommen") { entry("Kantine Tagesgericht").singleOrNull()?.protein == 0.0 }
+            // Geplantes aus dem Schnelleintrag kauft man nicht ein.
+            r.tap("Nächster Tag"); r.tap("Mittagessen"); r.tap("Schnelleintrag"); r.write("Name", "Betriebsfeier"); r.write("Kalorien", "900"); r.tap("Einplanen")
+            r.until("nicht geplant") { entry("Betriebsfeier").singleOrNull()?.planned == true }
+            r.tap("Einkaufsliste"); r.see("Obst und Gemüse"); r.gone("Betriebsfeier")
+        }
+        step("Oft gegessen steht vorn") {
+            val id = a.repo.productFromBls(a.repo.bls.search("Birne").first().first)
+            val pear = dao.product(id)!!
+            listOf(1L to 180.0, 2L to 120.0, 3L to 150.0).forEach { (d, g) -> dao.insert(DiaryEntry(day = t - d, meal = 0, productId = id, name = pear.name, amount = g, unit = "g", kcal = pear.nutrition.kcal * g / 100, protein = 0.0)) }
+            r.tap("Frühstück"); r.see("Oft gegessen"); r.see("Mit der letzten Menge"); r.see("180 g"); r.tap(pear.name, part = true); r.see("${fmt(pear.nutrition.kcal * 1.8)} kcal"); r.tap("Eintragen")
+            r.until("letzte Menge nicht übernommen") { dao.allDiary().any { it.day == t && it.productId == id && it.amount == 180.0 } }
+            // Auch auf der Produktseite ist die letzte Menge der Vorschlag.
+            r.tap("Produkte"); r.write("Name oder Marke", "birne"); r.tap(pear.name, part = true); r.tap("Eintragen"); r.see("${fmt(pear.nutrition.kcal * 1.8)} kcal"); r.tap("Tabelle schließen")
+            // Und den Döner von vorhin gibt es mit einem Tipp noch einmal.
+            dao.insert(dao.allDiary().first { it.name == "Döner" }.copy(id = 0, day = t - 4))
+            vm.showToday(); r.back(); r.tap("Mittagessen"); r.tap("Döner"); r.see("Schnelleintrag"); r.tap("Eintragen")
+            r.until("Schnelleintrag nicht wiederholt") { dao.allDiary().count { it.day == t && it.name == "Döner" && it.kcal == 700.0 } == 2 }
+            dao.allDiary().filter { it.productId == id || it.quick }.forEach { dao.delete(it) }
         }
         step("Produkt selbst anlegen") {
             r.tap("Produkte"); r.tap("Produkt ohne Barcode hinzufügen"); r.tap("Selbst anlegen")
@@ -205,6 +252,39 @@ object Tour {
             r.tap("Fertig,", part = true); r.see("fehlt die Menge"); r.tap("Schritte aufschreiben (freiwillig)")
             r.write("Schritte", "Linsen waschen\nAlles kochen"); r.tap("Speichern"); r.see("Alles kochen")
             r.until("Schritte fehlen") { dao.allRecipes().first { it.name == "Testrezept" }.stepList.size == 2 }
+        }
+        step("Rezept teilen und übernehmen") {
+            suspend fun recipe(name: String) = dao.allRecipes().firstOrNull { it.name == name }
+            val old = recipe("Linsen-Bolognese")!!
+            val before = dao.allProducts().size
+            r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.tap("Rezept teilen"); r.tap("Als Text schicken")
+            r.until("Text falsch: ${a.shared}") { a.shared?.let { it.startsWith("Linsen-Bolognese\nFür 4 Portionen, pro Portion ") && "- Rote Linsen, 250 g" in it && "\n1. " in it } == true }
+            r.tap("Rezept teilen"); r.tap("An Tealspoon schicken"); r.until("keine Datei geteilt") { a.sharedFile != null }
+            val file = a.sharedFile!!
+            if (file.lastPathSegment != "Rezept Linsen-Bolognese.json") throw RobotError("Dateiname ${file.lastPathSegment}")
+            // Zurück an uns selbst: Alle Zutaten sind schon da und dürfen nicht doppelt entstehen.
+            vm.receive(file); r.see("Rezept übernehmen"); r.see("6 Zutaten"); r.tap("Rezept übernehmen"); r.see("Linsen-Bolognese 2")
+            val copy = recipe("Linsen-Bolognese 2") ?: throw RobotError("Rezept fehlt")
+            fun kcal(id: Long) = vm.recipes.value.firstOrNull { it.recipe.id == id }?.let { RecipeMath.total(vm.portions(it)).kcal }
+            r.until("Werte weichen ab: ${kcal(old.id)} und ${kcal(copy.id)}") { kcal(copy.id)?.let { abs(it - kcal(old.id)!!) < .01 } == true }
+            if (copy.steps != old.steps || copy.cookedWeight != old.cookedWeight || copy.portions != 4) throw RobotError("Angaben fehlen: $copy")
+            if (dao.allProducts().size != before) throw RobotError("Zutaten doppelt angelegt")
+            r.tap("Rezept löschen"); r.tap("Löschen"); r.until("nicht gelöscht") { recipe("Linsen-Bolognese 2") == null }
+            // Von jemand anderem, über die Dateiauswahl: Unbekanntes kommt in den Vorrat.
+            val foreign = File(a.cacheDir, "fremd.json")
+            foreign.writeText("""{"tealspoon":1,"name":"Omas Pfannkuchen","portions":3,"items":[{"amount":250,"name":"Mehl Type 405","brand":"Testmühle","nutrition":{"kcal":348,"protein":10}},{"amount":0,"name":"Rohmilch","unit":"ml","nutrition":{"kcal":66,"protein":3.4}}],"neu":true}""")
+            a.answer = { Intent().setData(Uri.fromFile(foreign)) }
+            r.tap("Rezepte"); r.tap("Rezept aus Datei übernehmen"); r.see("Omas Pfannkuchen"); r.see("Menge fehlt"); r.tap("Rezept übernehmen"); r.see("Bei einer Zutat fehlt die Menge")
+            r.until("neue Zutat fehlt") { dao.allProducts().any { it.name == "Mehl Type 405" && it.source == Source.OWN && it.nutrition.kcal == 348.0 } }
+            // Falsche Dateien ändern nichts.
+            val count = dao.allRecipes().size
+            for (bad in listOf("kein Rezept", """{"tealspoon":1,"name":"X","portions":1,"items":[{"amount":5,"name":"Y","nutrition":{"kcal":-5,"protein":1}}]}""")) {
+                foreign.writeText(bad); vm.receive(Uri.fromFile(foreign)); r.see("Kein Rezept gefunden"); r.tap("Schließen")
+            }
+            if (dao.allRecipes().size != count) throw RobotError("falsche Datei angenommen")
+            recipe("Omas Pfannkuchen")?.let { a.repo.removeRecipe(it) }
+            dao.allProducts().filter { it.name in listOf("Mehl Type 405", "Rohmilch") }.forEach { dao.delete(it) }
+            foreign.delete()
         }
         step("Rezept scannen, alle Fälle") {
             if (!camera) { skipped = noCamera; return@step }
@@ -435,6 +515,48 @@ object Tour {
             // Von einer Seite aus ist das passende Thema schon offen.
             r.back(); r.tap("Rezepte"); r.tap("Hilfe"); r.see("Tippe auf das Plus und gib einen Namen ein.")
             r.back(); r.tap("Körper"); r.tap("Sport"); r.tap("Hilfe"); r.see("Bei „Später“ erinnert dich die App am Abend.")
+        }
+        step("Neue Version") {
+            val u = a.updates
+            r.tap("Einstellungen"); r.tap("Nach Updates suchen"); r.see("Du hast die neueste Version.")
+            u.offline = true; r.tap("Nach Updates suchen"); r.see("GitHub ist gerade nicht erreichbar"); u.offline = false
+            u.next = Update("1.0.200", 200, listOf("Erste Neuigkeit", "Zweite Neuigkeit"), "", 21_000_000)
+            r.tap("Nach Updates suchen"); r.see("Neue Version 1.0.200"); r.see("Zweite Neuigkeit"); r.back()
+            r.see("Neue Version 1.0.200"); r.see("21 MB"); r.tap("Später"); r.gone("Neue Version")
+            a.repo.prefs.updateHiddenUntil = 0; r.tap("Herunterladen und installieren"); r.see("Lädt, 40 % von 21 MB"); r.tap("Abbrechen"); r.see("Herunterladen und installieren")
+            u.broken = true; r.tap("Herunterladen und installieren"); r.see("Das Herunterladen hat nicht geklappt"); u.broken = false
+            r.tap("Herunterladen und installieren"); r.until("nicht an Android übergeben") { u.given != null }; r.see("erlaube es und tippe dann noch einmal"); u.given = null
+            r.tap("Installieren"); r.until("zweiter Versuch geht nicht") { u.given != null }
+            u.next = Update("1.0.5", 5, emptyList(), "", 1); vm.searchUpdate(); r.gone("Neue Version")
+        }
+        step("Automatisches Backup") {
+            val prefs = a.repo.prefs
+            val file = File(a.cacheDir, "auto.zip").apply { delete() }
+            var title = ""
+            // Es gibt Einträge von vor zwei Wochen, aber noch kein Backup.
+            prefs.backupAt = 0; dao.insert(DiaryEntry(day = t - 20, meal = 0, name = "Alt", amount = 1.0, unit = "g", kcal = 1.0, protein = 0.0))
+            r.see("Sichere deine Daten"); r.tap("Später", part = false); r.gone("Sichere deine Daten"); prefs.backupHiddenUntil = 0
+            r.tap("Einrichten"); r.see("Automatisches Backup")
+            a.answer = { Intent().setData(Uri.fromFile(File(a.cacheDir, "gibt/es/nicht.zip"))) }
+            r.tap("Ort wählen"); r.see("Dateiauswahl deines Handys"); r.tap("Weiter"); r.see("Dort lässt sich nicht automatisch speichern"); if (prefs.backupUri != null) throw RobotError("falscher Ort gemerkt")
+            a.answer = { title = it.getStringExtra(Intent.EXTRA_TITLE).orEmpty(); Intent().setData(Uri.fromFile(file)) }
+            r.tap("Ort wählen"); r.tap("Weiter"); r.see("Zuletzt gesichert heute um"); r.see("Geht das Handy verloren")
+            if (title != "Tealspoon-Backup.zip" || file.length() < 100) throw RobotError("Datei fehlt: $title, ${file.length()}")
+            // Ohne Änderung bleibt die Datei, wie sie ist. Mit Änderung wird sie neu geschrieben.
+            val auto = AutoBackup(a, a.repo)
+            r.see("Zuletzt gesichert"); delay(1_500); auto.run()  // Der Erfolg für das erste Backup kommt noch mit hinein.
+            file.setLastModified(1_000_000_000); if (!auto.run() || file.lastModified() != 1_000_000_000L) throw RobotError("ohne Änderung neu geschrieben")
+            dao.insert(DiaryEntry(day = t - 20, meal = 0, name = "Neu", amount = 1.0, unit = "g", kcal = 1.0, protein = 0.0))
+            if (!auto.run() || file.lastModified() == 1_000_000_000L) throw RobotError("Änderung nicht gesichert")
+            r.tap("Jetzt sichern"); r.see("Gesichert.")
+            val names = ZipInputStream(file.inputStream()).use { z -> generateSequence { z.nextEntry?.name }.toList() }
+            if ("data.json" !in names) throw RobotError("Backup unvollständig: $names")
+            // Die Datei ist weg: erst ein Hinweis in den Einstellungen, nach einer Woche auch auf der Startseite.
+            prefs.backupUri = Uri.fromFile(File(a.cacheDir, "gibt/es/nicht.zip")).toString()
+            r.tap("Jetzt sichern"); r.see("ließ sich die Datei nicht schreiben"); prefs.backupAt = System.currentTimeMillis() - 8 * 86_400_000L
+            r.back(); r.see("Das Backup klappt gerade nicht"); r.tap("Ansehen"); r.tap("Ausschalten"); r.see("Ort wählen"); if (prefs.backupUri != null) throw RobotError("nicht ausgeschaltet")
+            prefs.backupAt = System.currentTimeMillis(); file.delete()
+            dao.allDiary().filter { it.day == t - 20 && it.name in listOf("Alt", "Neu") }.forEach { dao.delete(it) }
         }
         step("Einstellungen, Lizenzen, Quellen") {
             r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Koslowsky"); r.tap("MIT License"); r.see("Permission is hereby granted")

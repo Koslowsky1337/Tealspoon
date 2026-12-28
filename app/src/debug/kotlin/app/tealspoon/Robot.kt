@@ -16,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -33,9 +35,13 @@ import app.tealspoon.data.OffProduct
 import app.tealspoon.data.OffResult
 import app.tealspoon.data.OpenFoodFacts
 import app.tealspoon.data.Repo
+import app.tealspoon.data.Update
+import app.tealspoon.data.Updates
+import app.tealspoon.ui.Guide
 import app.tealspoon.ui.TealspoonTheme
 import app.tealspoon.ui.splitsWord
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -70,6 +76,29 @@ class Shelf : OpenFoodFacts(AGENT) {
     }
 }
 
+/** Update-Quelle ohne Internet. Installiert wird nichts, der Selbsttest sieht nur, was Android bekommen hätte. */
+class FakeUpdates(private val context: Context) : Updates(context) {
+    var next = Update("1.0.5", 5, emptyList(), "", 1)
+    var offline = false
+    var broken = false
+    var given: File? = null
+    private var file: File? = null
+    override val installed = 100
+
+    override suspend fun latest(): Update = if (offline) throw IOException("offline") else next
+
+    override suspend fun download(u: Update, onProgress: (Float) -> Unit): File {
+        onProgress(.4f)
+        delay(1_200)
+        if (broken) throw IOException("abgebrochen")
+        return File(context.cacheDir, "selbsttest.apk").apply { writeBytes(ByteArray(8)) }.also { file = it }
+    }
+
+    override fun ready(u: Update) = file
+    override fun clean() { file?.delete(); file = null }
+    override fun install(from: Context, file: File) { given = file }
+}
+
 /** Andere Bildschirme, auf demselben Handy nachgestellt. */
 data class Look(val name: String, val widthDp: Int?, val font: Float)
 
@@ -77,6 +106,7 @@ data class Look(val name: String, val widthDp: Int?, val font: Float)
 class TourActivity : ComponentActivity() {
     lateinit var repo: Repo
     lateinit var vm: MainVm
+    lateinit var updates: FakeUpdates
     val shelf = Shelf()
 
     override fun attachBaseContext(newBase: Context) {
@@ -97,7 +127,9 @@ class TourActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val db = Room.inMemoryDatabaseBuilder(applicationContext, AppDb::class.java).build()
-        repo = Repo(applicationContext, db, shelf, "images-tour")
+        updates = FakeUpdates(applicationContext)
+        repo = Repo(applicationContext, db, shelf, "images-tour", updates = updates)
+        repo.prefs.clear()
         vm = MainVm(application, repo)
         setContent { TealspoonTheme { Root(vm) } }
         ready?.complete(this)
@@ -106,11 +138,15 @@ class TourActivity : ComponentActivity() {
     /** Statt den Browser oder andere Apps zu öffnen, merkt sich der Rundgang nur, was sie bekommen hätten. */
     var opened: String? = null
     var shared: String? = null
+    var sharedFile: Uri? = null
 
     override fun startActivity(intent: Intent, options: Bundle?) {
         when (intent.action) {
             Intent.ACTION_VIEW -> opened = intent.dataString
-            Intent.ACTION_CHOOSER -> shared = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_CHOOSER -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let {
+                shared = it.getStringExtra(Intent.EXTRA_TEXT)
+                sharedFile = IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java)
+            }
             else -> super.startActivity(intent, options)
         }
     }
@@ -130,6 +166,8 @@ class TourActivity : ComponentActivity() {
         super.onDestroy()
         vm.viewModelScope.cancel()
         File(filesDir, "images-tour").deleteRecursively()
+        repo.prefs.clear()
+        updates.clean()
         ready = null
     }
 
@@ -253,6 +291,21 @@ class Robot(private val activity: TourActivity) {
     suspend fun enter() {
         find("Eingabefeld mit Cursor", 4_000, false, ::focused).config[SemanticsActions.OnImeAction].action?.invoke()
         delay(250)
+    }
+
+    /** Hebt der Rundgang die Stelle hervor, liegt sie im Bild, und verdeckt die Erklärung sie nicht? */
+    suspend fun framed() {
+        fun box(tag: String) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.let { Rect(it.positionInWindow, it.size.toSize()) }
+        until("keine Stelle hervorgehoben") { box(Guide.FRAME) != null }
+        delay(150)
+        val frame = box(Guide.FRAME) ?: throw RobotError("keine Stelle hervorgehoben")
+        val card = box(Guide.CARD) ?: throw RobotError("keine Erklärung")
+        val screen = activity.window.decorView.let { Rect(0f, 0f, it.width.toFloat(), it.height.toFloat()) }
+        val slack = 24 * activity.resources.displayMetrics.density
+        if (frame.top < -slack || frame.bottom > screen.bottom + slack || frame.width < 30 || frame.height < 30) throw RobotError("Stelle liegt außerhalb: $frame")
+        // Große Bereiche dürfen etwas verdeckt sein, bei Knöpfen und Zeilen darf nichts darüberliegen.
+        val covered = if (frame.overlaps(card)) frame.intersect(card).height / frame.height else 0f
+        if (covered > .5f) throw RobotError("Erklärung verdeckt ${(covered * 100).toInt()} % der Stelle")
     }
 
     suspend fun back() {

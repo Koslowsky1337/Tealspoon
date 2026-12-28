@@ -145,12 +145,14 @@ object DebugTools {
     }
 
     val MANUAL = listOf(
+        "Automatisches Backup in der Cloud" to "Oben auf dieser Seite „Ort wählen“ und Google Drive nehmen. Danach „Jetzt sichern“: Steht dort „Gesichert.“, und ist die Datei in Google Drive aktuell?",
+        "Rezept im Chat" to "Rezept öffnen, oben teilen, „An Tealspoon schicken“. Die Datei im Chat antippen: Bietet Tealspoon das Rezept zum Übernehmen an?",
+        "Neue Version installieren" to "Sobald oben eine neue Version steht: herunterladen und installieren. Sind danach alle Daten noch da?",
         "Packungen mit der Kamera" to "Rezepte, Plus, „Nacheinander scannen“: drei Packungen hintereinander. Springt die Kamera schnell genug weiter?",
         "Eigenes Foto" to "Produkt öffnen, Bildsymbol, aufnehmen oder aus der Galerie wählen.",
         "Angebote im Browser" to "Produkt öffnen, Angebote, Begriff antippen. Zurück führt wieder in die Auswahl.",
         "Erinnerung antippen" to "Unten auslösen und die App verlassen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
         "Einkaufsliste im Chat" to "Für morgen etwas eintragen, dann ganz unten Einkaufsliste, Liste teilen. An Notizen oder einen Chat schicken.",
-        "Backup in deiner Cloud" to "Oben speichern und von dort wieder einspielen.",
         "Tabelle in Excel" to "Oben auf dieser Seite „Tagebuch für Excel speichern“ und die Datei öffnen. Umlaute und Kommas stimmen.",
     )
 

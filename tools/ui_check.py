@@ -3,6 +3,7 @@
 
 Jedes Feature startet mit einer frischen App, ein Fehler zieht die anderen nicht mit.
 Aufruf: python3 tools/ui_check.py app-debug.apk ausgabeordner [feature ...]"""
+import json
 import os
 import re
 import subprocess
@@ -141,6 +142,8 @@ def app_crashed():
 
 def bedarf():
     fresh(demo=False)
+    tap("Überspringen")
+    see("Kleiner Rundgang")
     tap("Überspringen")
     shot("1-start")
     tap("Angaben eintragen")
@@ -536,6 +539,16 @@ def einrichtung():
     see("Tagesziel")
     shot("8-fertig")
     tap("Los geht's")
+    see("Kleiner Rundgang")
+    shot("rundgang-00")
+    tap("Rundgang starten")
+    for n in range(1, 20):
+        time.sleep(1.2)
+        shot(f"rundgang-{n:02d}")
+        if find("Fertig", wait=1):
+            break
+        tap("Weiter")
+    tap("Fertig")
     see("kcal übrig")
     shot("9-heute")
 
@@ -679,7 +692,84 @@ def update():
     shot("2-angaben-noch-da")
 
 
-FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung, nachricht_nein, drehen] + ([update] if "UI_NEW_APK" in os.environ else [])
+def update_laden():
+    """Die App findet die neueste stabile Version auf GitHub, lädt sie und gibt sie an Android weiter."""
+    fresh(demo=False)
+    tap("Überspringen")
+    tap("Überspringen")
+    see("Neue Version", wait=30)
+    shot("1-hinweis")
+    tap("Herunterladen und installieren")
+    time.sleep(1)
+    shot("2-laedt")
+    # Android fragt beim ersten Mal, ob die App installieren darf. Die Erlaubnis gibt es hier über adb, danach der zweite Versuch.
+    end = time.time() + 120
+    while time.time() < end and "packageinstaller" not in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[-1][:300]:
+        time.sleep(1)
+    time.sleep(2)
+    shot("3-android-fragt")
+    adb("shell", "appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
+    back()
+    start()
+    tap("Installieren", wait=20)
+    time.sleep(4)
+    shot("4-installieren")
+    top = adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[-1][:300]
+    print("VORN", top.strip()[:200], flush=True)
+    if "packageinstaller" not in top:
+        raise Missing("Der Installer von Android öffnet sich nicht")
+    if os.environ.get("UI_ECHT") == "1":
+        old = re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
+        tap("Update" if find("Update", wait=6) else "Aktualisieren")
+        for _ in range(60):
+            now = re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
+            if now != old:
+                break
+            time.sleep(1)
+        print("VERSION", old, "->", now, flush=True)
+        shot("5-fertig")
+        if now == old:
+            raise Missing("Nicht aktualisiert")
+        start()
+        see("Tealspoon" if find("Willkommen", exact=False, wait=2) else "Heute")
+        shot("6-neue-version")
+
+
+def rezept_datei():
+    """Ein geteiltes Rezept: Datei im Download-Ordner öffnen, ansehen, übernehmen."""
+    fresh(demo=True)
+    close_hint()
+    recipe = {"tealspoon": 1, "name": "Omas Pfannkuchen", "portions": 3, "items": [
+        {"amount": 250, "name": "Mehl vom Hof", "nutrition": {"kcal": 348, "protein": 10}},
+        {"amount": 500, "name": "Milch vom Hof", "unit": "ml", "nutrition": {"kcal": 66, "protein": 3.4}}]}
+    with open("/tmp/rezept.json", "w") as f:
+        json.dump(recipe, f)
+    adb("push", "/tmp/rezept.json", "/sdcard/Download/Rezept.json")
+    tap("Rezepte")
+    tap("Rezept aus Datei übernehmen")
+    time.sleep(3)
+    shot("1-auswahl")
+    tap("Rezept.json", wait=15)
+    see("Rezept übernehmen")
+    shot("2-ansehen")
+    tap("Rezept übernehmen")
+    see("Zutaten hinzufügen")
+    shot("3-uebernommen")
+    # So kommt die Datei aus einem Chat: Eine andere App gibt sie weiter.
+    adb("shell", "content", "insert", "--uri", "content://media/external/file", "--bind", "_display_name:s:Chat.json", "--bind", "mime_type:s:application/json", "--bind", "relative_path:s:Download/")
+    for action in ("VIEW", "SEND"):
+        found = adb("shell", "cmd", "package", "query-activities", "--brief", "-a", f"android.intent.action.{action}", "-t", "application/json", *(["-d", "content://chat/1"] if action == "VIEW" else []))
+        print("EMPFANG", action, PKG in found, flush=True)
+        if PKG not in found:
+            raise Missing(f"{action} nicht angemeldet")
+    tap("Rezept teilen")
+    shot("4-teilen")
+    tap("An Tealspoon schicken")
+    time.sleep(3)
+    shot("5-auswahl")
+
+
+FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung, nachricht_nein, drehen, rezept_datei, update_laden] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

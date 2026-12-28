@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +50,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -71,9 +75,12 @@ import app.tealspoon.ui.C
 import app.tealspoon.ui.CollectScreen
 import app.tealspoon.ui.Corner
 import app.tealspoon.ui.EditProductScreen
+import app.tealspoon.ui.GuideOverlay
 import app.tealspoon.ui.HelpScreen
 import app.tealspoon.ui.I
+import app.tealspoon.ui.IncomingRecipe
 import app.tealspoon.ui.LicensesScreen
+import app.tealspoon.ui.LocalSpots
 import app.tealspoon.ui.NutrientScreen
 import app.tealspoon.ui.PickScreen
 import app.tealspoon.ui.ProductScreen
@@ -88,10 +95,12 @@ import app.tealspoon.ui.SettingsScreen
 import app.tealspoon.ui.SetupScreen
 import app.tealspoon.ui.ShoppingScreen
 import app.tealspoon.ui.SportQuestion
+import app.tealspoon.ui.Spots
 import app.tealspoon.ui.T
 import app.tealspoon.ui.TealspoonTheme
 import app.tealspoon.ui.TodayScreen
 import app.tealspoon.ui.Txt
+import app.tealspoon.ui.spot
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -119,8 +128,18 @@ class MainActivity : ComponentActivity() {
 
     /** Folgt einer angetippten Benachrichtigung. Aus der App-Übersicht heraus kommt derselbe Aufruf noch einmal, der zählt nicht. */
     private fun follow(intent: Intent?) {
-        val target = intent?.getStringExtra(Open.EXTRA) ?: return
-        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent == null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val file = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        }
+        // Ein geteiltes Rezept. Andere Apps reichen Dateien nur über content: weiter, alles andere bleibt zu.
+        if (file != null) {
+            if (file.scheme == "content") vm.receive(file)
+            return
+        }
+        val target = intent.getStringExtra(Open.EXTRA) ?: return
         NotificationManagerCompat.from(this).cancel(if (target == Open.REVIEW) Notify.REVIEW_ID else Notify.SPORT_ID)
         DebugTools.log("Benachrichtigung geöffnet: $target")
         vm.open.value = target
@@ -130,7 +149,7 @@ class MainActivity : ComponentActivity() {
     private var leftOn = today()
     private var leftAt = 0L
     override fun onStop() { super.onStop(); leftOn = today(); leftAt = SystemClock.elapsedRealtime() }
-    override fun onStart() { super.onStart(); if (today() != leftOn || leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 900_000) vm.showToday() }
+    override fun onStart() { super.onStart(); vm.lookForUpdate(); if (today() != leftOn || leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 900_000) vm.showToday() }
 }
 
 private val tabs = listOf("today", "products", "recipes", "body")
@@ -153,6 +172,9 @@ internal fun Root(vm: MainVm) {
         if (to.substringBefore('/') in tabs) nav.navigate(to) { popUpTo("today") { inclusive = to == "today" }; launchSingleTop = true }
         else nav.navigate(to) { launchSingleTop = true }
     }
+    val spots = remember { Spots() }
+    val guide by vm.guide.collectAsStateWithLifecycle()
+
     /** Vom Scanner weiter: der Scanner selbst soll beim Zurückgehen nicht wieder auftauchen. */
     fun fromScan(to: String) = nav.navigate(to) { popUpTo("scan") { inclusive = true } }
     fun back() { if (!nav.popBackStack()) nav.navigate("today") }
@@ -165,14 +187,17 @@ internal fun Root(vm: MainVm) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(C.Ground)) {
+    CompositionLocalProvider(LocalSpots provides spots) { Box(Modifier.fillMaxSize().background(C.Ground)) {
         if (open == Open.SPORT || open == Open.SPORT_YES) SportQuestion(vm, direct = open == Open.SPORT_YES) { vm.open.value = null }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(sides).statusBarsPadding()) {
+        // Während des Rundgangs lesen Vorleseprogramme nur die Erklärung vor, nicht die Seite dahinter.
+        Column(Modifier.fillMaxSize().then(if (guide != null) Modifier.clearAndSetSemantics {} else Modifier).windowInsetsPadding(sides).statusBarsPadding()) {
             Box(Modifier.weight(1f).then(if (route in tabs) Modifier else Modifier.navigationBarsPadding())) { Routes(vm, nav, ::go, ::fromScan, ::back) }
             NewAchievement(vm, if (route in tabs) Modifier else Modifier.navigationBarsPadding()) { go("achievements") }
             if (route in tabs) NavBar(route) { if (it == "today") vm.showToday(); go(it) }
         }
-    }
+        guide?.let { GuideOverlay(vm, spots, it, route, ::go) }
+        IncomingRecipe(vm, ::go)
+    } }
 }
 
 @Composable
@@ -221,7 +246,7 @@ private fun NavBar(route: String, go: (String) -> Unit) {
         NavItem("Heute", I.Today, route == "today") { go("today") }
         NavItem("Produkte", I.Box, route == "products") { go("products") }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(60.dp).clip(CircleShape).background(C.Teal).clickable(role = Role.Button) { go("scan") }.semantics { contentDescription = "Produkt scannen" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.spot("scan").size(60.dp).clip(CircleShape).background(C.Teal).clickable(role = Role.Button) { go("scan") }.semantics { contentDescription = "Produkt scannen" }, contentAlignment = Alignment.Center) {
                 Icon(I.Code, null, tint = C.Ink, modifier = Modifier.size(30.dp))
             }
         }
