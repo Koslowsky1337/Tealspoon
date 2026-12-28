@@ -199,12 +199,12 @@ class Robot(private val activity: TourActivity) {
         fun test(n: SemanticsNode) = n.config.contains(SemanticsActions.OnClick) && matches(n, label, part)
         var n = find(label, 8_000, test = ::test)
         val end = System.currentTimeMillis() + 2_500
-        while (!reachable(n)) {
-            if (System.currentTimeMillis() > end) throw RobotError("„$label“ liegt außerhalb des Bildschirms")
+        // Auf langsamen Geräten dauert es einen Moment, bis ein Knopf hereingerutscht oder freigegeben ist.
+        while (!reachable(n) || n.config.contains(SemanticsProperties.Disabled)) {
+            if (System.currentTimeMillis() > end) throw RobotError(if (reachable(n)) "„$label“ ist gesperrt" else "„$label“ liegt außerhalb des Bildschirms")
             delay(80)
             n = find(label, 1_000, false, ::test)
         }
-        if (n.config.contains(SemanticsProperties.Disabled)) throw RobotError("„$label“ ist gesperrt")
         n.config[SemanticsActions.OnClick].action?.invoke()
         delay(350)
     }
