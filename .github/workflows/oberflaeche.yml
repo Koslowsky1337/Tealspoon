@@ -160,7 +160,7 @@ jobs:
           - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen rezept_datei }
           - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung nachricht_nein drehen, bilder: "1" }
           - { id: alt, name: Android 8, features: testbereich bedarf rezept_neu, api: 26 }
-          - { id: aktuell, name: Neuestes Android, features: testbereich erinnerung drehen rezept_datei, api: 36, target: google_apis }
+          - { id: aktuell, name: Android 17, features: testbereich erinnerung nachricht_nein drehen rezept_datei, api: "37.2", target: google_apis }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -172,9 +172,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Verfügbare Android-Versionen
-        if: ${{ matrix.id == 'aktuell' }}
-        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[5-9][^ ]*x86_64' | sort -u || true
       - name: Prüfen
         if: ${{ !contains(github.event.head_commit.message, '[nur ') || contains(github.event.head_commit.message, format('[nur {0}]', matrix.id)) }}
         uses: reactivecircus/android-emulator-runner@v2

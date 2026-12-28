@@ -750,6 +750,11 @@ def rezept_datei():
     tap("Rezept aus Datei übernehmen")
     time.sleep(3)
     shot("1-auswahl")
+    # Neuere Versionen beginnen bei "Zuletzt verwendet". Der Download-Ordner steht im Menü links oben.
+    if not find("Rezept.json", wait=6):
+        tap("Show roots")
+        tap("Downloads", last=True)
+        shot("1b-downloads")
     tap("Rezept.json", wait=15)
     see("Rezept übernehmen")
     shot("2-ansehen")
