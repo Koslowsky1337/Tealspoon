@@ -35,6 +35,8 @@ interface AppDao {
     @Insert suspend fun insert(r: Recipe): Long
     @Update suspend fun update(r: Recipe)
     @Delete suspend fun delete(r: Recipe)
+    @Query("SELECT * FROM recipe_item WHERE recipeId = :id") suspend fun itemsOf(id: Long): List<RecipeItem>
+    @Query("UPDATE recipe_item SET amount = :amount WHERE id = :id") suspend fun setAmount(id: Long, amount: Double)
     @Insert suspend fun insert(i: RecipeItem): Long
     @Update suspend fun update(i: RecipeItem)
     @Delete suspend fun delete(i: RecipeItem)
@@ -97,7 +99,7 @@ interface AppDao {
         Product::class, Recipe::class, RecipeItem::class, DiaryEntry::class, WeightEntry::class,
         SportDay::class, SportEntry::class, Profile::class, Unlocked::class, Counter::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
@@ -105,7 +107,12 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun open(context: Context, name: String = "tealspoon.db"): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2, TO_3, TO_4).build()
+            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2, TO_3, TO_4, TO_5).build()
+
+        /** Version 5: Zubereitungsschritte im Rezept. */
+        val TO_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `recipe` ADD COLUMN `steps` TEXT NOT NULL DEFAULT ''")
+        }
 
         /** Version 4: Hinweise und eigener Begriff für die Angebotssuche. */
         val TO_4 = object : Migration(3, 4) {

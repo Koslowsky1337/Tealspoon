@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import app.tealspoon.core.RecipeMath
 import app.tealspoon.core.Science
 import app.tealspoon.core.Totals
 import app.tealspoon.data.BlsFood
+import app.tealspoon.data.BlsGroup
 import app.tealspoon.data.FoodGroup
 import app.tealspoon.data.Product
 import app.tealspoon.data.RecipeItem
@@ -63,7 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun matches(p: Product, q: String): Boolean {
+internal fun matches(p: Product, q: String): Boolean {
     val key = searchKey(p.name + p.brand)
     return q.trim().split(" ").all { searchKey(it) in key }
 }
@@ -76,10 +78,10 @@ fun quickAmounts(p: Product): List<Pair<String, Double>> = buildList {
 }
 
 @Composable
-private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = false, picture: @Composable () -> Unit, onClick: () -> Unit) {
+private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = false, picture: @Composable () -> Unit, mark: Boolean = false, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            picture()
+            if (mark) Box(Modifier.size(44.dp).clip(Corner).background(C.Teal), contentAlignment = Alignment.Center) { Icon(I.Check, "Im Rezept", tint = C.Ink, modifier = Modifier.size(26.dp)) } else picture()
             Column(Modifier.weight(1f)) {
                 Txt(name, T.medium, maxLines = 2)
                 if (sub.isNotEmpty()) Txt(sub, T.small, if (warn) C.Warn else C.Soft, maxLines = 1)
@@ -92,27 +94,28 @@ private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = fal
 }
 
 @Composable
-private fun ListHead() = Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun ListHead() = Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Txt("Pro 100 g oder ml", T.small, C.Soft, Modifier.weight(1f))
     Txt("kcal", T.small, C.Soft, Modifier.width(44.dp), TextAlign.End)
     Txt("Eiweiß", T.small, C.Soft, Modifier.width(44.dp), TextAlign.End)
 }
 
 @Composable
-private fun ProductRow(p: Product, vm: MainVm, onClick: () -> Unit) = FoodRow(
+internal fun ProductRow(p: Product, vm: MainVm, mark: Boolean = false, onClick: () -> Unit) = FoodRow(
     p.name, if (p.pending != null) "Werte haben sich geändert" else p.brand.ifEmpty { if (p.source == Source.BLS) FoodGroup.of(p.blsCode)?.label.orEmpty() else "" },
-    p.nutrition, p.pending != null, { Thumb(p, vm.repo.imageDir) }, onClick,
+    p.nutrition, p.pending != null, { Thumb(p, vm.repo.imageDir) }, mark, onClick,
 )
 
 @Composable
-private fun BlsRow(f: BlsFood, onClick: () -> Unit) = FoodRow(
-    f.name, FoodGroup.of(f.code)?.label.orEmpty(), f.nutrition, false, { Picture(null, FoodGroup.of(f.code), 44.dp, f.name, FoodIcons.of(f.name, f.code)) }, onClick,
-)
+internal fun BlsRow(g: BlsGroup, mark: Boolean = false, onClick: () -> Unit) = g.first.let { f ->
+    val sub = g.states.ifEmpty { listOf(FoodGroup.of(f.code)?.label.orEmpty(), f.state) }.filter { it.isNotEmpty() }.joinToString(", ")
+    FoodRow(g.name, sub, f.nutrition, false, { Picture(null, FoodGroup.of(f.code), 44.dp, g.name, FoodIcons.of(g.name, f.code)) }, mark, onClick)
+}
 
 /** Sucht im Bundeslebensmittelschlüssel, kurz nach dem letzten Tastendruck. */
 @Composable
-private fun rememberBls(vm: MainVm, query: String): List<BlsFood> {
-    val result by produceState(emptyList<BlsFood>(), query) {
+internal fun rememberBls(vm: MainVm, query: String): List<BlsGroup> {
+    val result by produceState(emptyList<BlsGroup>(), query) {
         if (query.isNotBlank()) delay(150)
         value = withContext(Dispatchers.Default) { vm.repo.bls.search(query) }
     }
@@ -164,7 +167,7 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
 }
 
 /**
- * Lebensmittel auswählen. target: "diary" (a = Tag, b = Mahlzeit), "recipe" (a = Rezept) oder "store" (nur in den Vorrat).
+ * Lebensmittel auswählen. target: "diary" (a = Tag, b = Mahlzeit) oder "store" (nur in den Vorrat). Zutaten für Rezepte: CollectScreen.
  */
 @Composable
 fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go: (String) -> Unit) {
@@ -172,7 +175,9 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
     val recipes by vm.recipes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var product by remember { mutableStateOf<Product?>(null) }
-    var bls by remember { mutableStateOf<BlsFood?>(null) }
+    var bls by remember { mutableStateOf<BlsGroup?>(null) }
+    // "Reis gekocht" gesucht: dann ist gekocht schon gewählt.
+    var form by remember(bls) { mutableIntStateOf(bls?.states?.indexOfFirst { searchKey(it) in searchKey(query) }?.coerceAtLeast(0) ?: 0) }
     var recipe by remember { mutableStateOf<RecipeWithItems?>(null) }
     val scope = rememberCoroutineScope()
     val found = rememberBls(vm, query)
@@ -180,9 +185,10 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
     // Neue Treffer kommen oben dazu. Ohne das bliebe die Liste an ihrer alten Stelle stehen.
     val scroll = rememberLazyListState()
     LaunchedEffect(query, found) { scroll.scrollToItem(0) }
+    fun store(f: BlsFood) { scope.launch { val id = vm.addBls(f); back(); go("product/$id") } }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopLine(when (target) { "diary" -> MEALS[b] + if (a > today()) " planen" else ""; "recipe" -> "Zutat hinzufügen"; else -> "Ohne Barcode" }, back) {
+        TopLine(when (target) { "diary" -> MEALS[b] + if (a > today()) " planen" else ""; else -> "Ohne Barcode" }, back) {
             if (target != "store") RoundButton(I.Code, "Barcode scannen", { go("scan") })
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -202,14 +208,14 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
                     if (mine.isNotEmpty()) item(key = "hp") { Heading("Mein Vorrat", modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)); ListHead() }
                     items(mine, key = { "p${it.id}" }) { p -> ProductRow(p, vm) { product = p } }
                 }
-                val rest = found.filter { target == "store" || it.code !in known }
+                val rest = found.filter { target == "store" || it.foods.any { f -> f.code !in known } }
                 if (rest.isNotEmpty()) item(key = "hb") { Heading("Allgemeine Lebensmittel", modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)); ListHead() }
-                items(rest, key = { "b${it.code}" }) { f ->
-                    BlsRow(f) { if (target == "store") scope.launch { val id = vm.addBls(f); back(); go("product/$id") } else bls = f }
+                items(rest, key = { "b${it.name}" }) { g ->
+                    BlsRow(g) { if (target == "store" && g.foods.size == 1) store(g.first) else bls = g }
                 }
                 item(key = "own") {
                     Column(Modifier.padding(vertical = 18.dp)) {
-                        if (query.isBlank()) { Hint("Tippe einen Namen ein. Durchsucht werden auch über 7.000 Lebensmittel des Bundeslebensmittelschlüssels."); Gap(16.dp) }
+                        if (query.isBlank()) { Hint("Tippe einen Namen ein. Durchsucht werden auch rund 3.000 Zutaten und fertige Produkte aus der Datenbank."); Gap(16.dp) }
                         LineButton("Selbst anlegen", { vm.draft = null; go("edit/0?name=${Uri.encode(query.trim())}") }, Modifier.fillMaxWidth())
                     }
                 }
@@ -217,15 +223,17 @@ fun PickScreen(vm: MainVm, target: String, a: Long, b: Int, back: () -> Unit, go
         }
     }
 
-    val confirm = if (target == "recipe") "Zum Rezept hinzufügen" else if (a > today()) "Einplanen" else "Eintragen"
-    fun take(p: Product, amount: Double, meal: Int) { if (target == "recipe") vm.addIngredient(a, p.id, amount) else vm.eat(p, amount, meal, a) }
+    val confirm = if (a > today()) "Einplanen" else "Eintragen"
+    fun take(p: Product, amount: Double, meal: Int) { vm.eat(p, amount, meal, a) }
     val meal = if (target == "diary") b else null
     product?.let { p ->
         AmountSheet(p.name, p.unit, p.servingSize ?: 100.0, meal, quickAmounts(p), { totals(p, it) }, confirm, { product = null }) { x, m -> take(p, x, m); product = null; back() }
     }
-    bls?.let { f ->
+    if (target == "store") bls?.let { g -> StateSheet(g, { bls = null }) { bls = null; store(it) } }
+    else bls?.let { g ->
+        val f = g.foods[form.coerceAtMost(g.foods.lastIndex)]
         val quick = listOf(50.0, 100.0, 150.0, 200.0, 250.0).map { "${fmtAmount(it)} g" to it }
-        AmountSheet(f.name, "g", 100.0, meal, quick, { RecipeMath.total(listOf(Portion(it, f.nutrition))) }, confirm, { bls = null }) { x, m ->
+        AmountSheet(g.name, "g", 100.0, meal, quick, { RecipeMath.total(listOf(Portion(it, f.nutrition))) }, confirm, { bls = null }, states = g.states, state = form, onState = { form = it }) { x, m ->
             scope.launch { val p = vm.repo.dao.product(vm.addBls(f)); bls = null; if (p != null) take(p, x, m); back() }
         }
     }
@@ -320,7 +328,8 @@ private fun sourceText(p: Product): String {
 }
 
 @Composable
-fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String, back: () -> Unit, go: (String) -> Unit) {
+/** recipe: Rezept, in das ein neues Produkt gleich mit hineinkommt, sonst 0. */
+fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String, recipe: Long, back: () -> Unit, go: (String) -> Unit) {
     val products by vm.allProducts.collectAsStateWithLifecycle()
     val old = if (id == 0L) null else products.firstOrNull { it.id == id } ?: return
     val draft = remember { vm.draft }
@@ -374,7 +383,7 @@ fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String,
             val base = old ?: Product(source = Source.OWN, barcode = barcode ?: draft?.barcode, name = "", nutrition = result!!)
             vm.saveProduct(base.copy(name = name.trim(), brand = brand.trim(), unit = if (liquid) "ml" else "g", nutrition = result!!, packaging = old?.packaging ?: draft?.packaging ?: ""), draft) { newId ->
                 back()
-                if (old == null) go("product/$newId")
+                if (recipe != 0L) vm.collectNew(recipe, newId) else if (old == null) go("product/$newId")
             }
         }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = name.isNotBlank() && result != null && !tooMuch)
     }
@@ -447,7 +456,7 @@ fun RecipesScreen(vm: MainVm, go: (String) -> Unit) {
         }
         Gap(12.dp)
         if (recipes.isEmpty()) {
-            Empty("Noch kein Rezept", "Stelle ein Gericht aus deinen Produkten zusammen. Die App rechnet kcal und Eiweiß pro Portion und pro 100 g aus.") {
+            Empty("Noch kein Rezept", "Sammle die Zutaten aus deinen Produkten, aus der Datenbank oder scanne sie nacheinander. Die Mengen kommen danach.") {
                 MainButton("Erstes Rezept anlegen", { naming = true }, Modifier.fillMaxWidth())
             }
         } else {
@@ -472,7 +481,7 @@ fun RecipesScreen(vm: MainVm, go: (String) -> Unit) {
             }
         }
     }
-    if (naming) NameSheet("Neues Rezept", "Name", "", "Anlegen", { naming = false }) { n -> naming = false; vm.newRecipe(n) { go("recipe/$it") } }
+    if (naming) NameSheet("Neues Rezept", "Name", "", "Anlegen", { naming = false }) { n -> naming = false; vm.newRecipe(n) { go("recipe/$it"); go("collect/$it") } }
 }
 
 @Composable
@@ -486,6 +495,8 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
     var eating by remember { mutableStateOf(false) }
     var weighing by remember { mutableStateOf(false) }
     var item by remember { mutableStateOf<RecipeItem?>(null) }
+    var cooking by remember { mutableStateOf(false) }
+    val missing = r.items.count { it.amount == 0.0 }
     val portions = remember(r, products) { vm.portions(r) }
     val t = when (view) {
         0 -> RecipeMath.perPortion(portions, r.recipe.portions)
@@ -500,6 +511,11 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Heading(r.recipe.name, T.h1)
+            if (missing > 0) Panel {
+                Hint(if (missing == 1) "Bei einer Zutat fehlt die Menge. Bis dahin sind die Werte zu niedrig." else "Bei $missing Zutaten fehlt die Menge. Bis dahin sind die Werte zu niedrig.", warn = true)
+                Gap(12.dp)
+                MainButton("Mengen eintragen", { go("amounts/$id") }, Modifier.fillMaxWidth())
+            }
             LabelCard(padding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
                 Segments(listOf("1 Portion", "100 g fertig", "Gesamt"), view, { view = it }, light = true)
                 Gap(12.dp)
@@ -522,7 +538,10 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
                 Txt(r.recipe.cookedWeight?.let { "${fmt(it)} g" } ?: "Eintragen", if (r.recipe.cookedWeight == null) T.button else T.num, if (r.recipe.cookedWeight == null) C.Teal else C.Text)
             }
             Column {
-                Heading("Zutaten")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Heading("Zutaten", modifier = Modifier.weight(1f))
+                    if (r.items.isNotEmpty()) Txt("Mengen ändern", T.button, C.Teal, Modifier.clip(Corner).clickable { go("amounts/$id") }.padding(horizontal = 8.dp, vertical = 10.dp))
+                }
                 Gap(6.dp)
                 Rule(C.LineStrong)
                 val map = products.associateBy { it.id }
@@ -531,7 +550,7 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = p != null) { item = i }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Txt(p?.name ?: "Gelöschtes Produkt", T.medium, maxLines = 2)
-                            Txt("${fmtAmount(i.amount)} ${p?.unit ?: "g"}", T.small, C.Soft)
+                            if (i.amount == 0.0) Txt("Menge fehlt", T.small, C.Warn) else Txt("${fmtAmount(i.amount)} ${p?.unit ?: "g"}", T.small, C.Soft)
                         }
                         val x = p?.let { totals(it, i.amount) } ?: Totals()
                         Txt(fmt(x.kcal), T.num, modifier = Modifier.width(50.dp), align = TextAlign.End)
@@ -539,14 +558,34 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
                     }
                     Rule()
                 }
-                Row(Modifier.fillMaxWidth().clickable { go("pick/recipe/$id/0") }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(I.Plus, null, tint = C.Teal, modifier = Modifier.size(22.dp)); Txt("Zutat hinzufügen", T.button, C.Teal)
+                Row(Modifier.fillMaxWidth().clickable { go("collect/$id") }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(I.Plus, null, tint = C.Teal, modifier = Modifier.size(22.dp)); Txt("Zutaten hinzufügen", T.button, C.Teal)
+                }
+            }
+            Column(Modifier.padding(bottom = 16.dp)) {
+                val steps = r.recipe.stepList
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Heading("Zubereitung", modifier = Modifier.weight(1f))
+                    if (steps.isNotEmpty()) Txt("Bearbeiten", T.button, C.Teal, Modifier.clip(Corner).clickable { cooking = true }.padding(horizontal = 8.dp, vertical = 10.dp))
+                }
+                Gap(6.dp)
+                Rule(C.LineStrong)
+                if (steps.isEmpty()) Row(Modifier.fillMaxWidth().clickable { cooking = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(I.Plus, null, tint = C.Teal, modifier = Modifier.size(22.dp)); Txt("Schritte aufschreiben (freiwillig)", T.button, C.Teal)
+                }
+                steps.forEachIndexed { n, s ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Txt("${n + 1}", T.num, C.Teal, Modifier.width(22.dp))
+                        Txt(s, T.body, C.Text, Modifier.weight(1f))
+                    }
+                    Rule()
                 }
             }
         }
-        MainButton("Eintragen", { eating = true }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = r.items.isNotEmpty())
+        MainButton("Eintragen", { eating = true }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = r.items.any { it.amount > 0 })
     }
 
+    if (cooking) StepsSheet(r.recipe.steps, { cooking = false }) { vm.update(r.recipe.copy(steps = it)); cooking = false }
     if (naming) NameSheet("Rezept umbenennen", "Name", r.recipe.name, "Speichern", { naming = false }) { vm.update(r.recipe.copy(name = it)); naming = false }
     if (deleting) AskSheet("Rezept löschen?", "„${r.recipe.name}“ wird entfernt. Einträge im Tagebuch bleiben erhalten.", "Löschen", { deleting = false }) { deleting = false; back(); vm.deleteRecipe(r.recipe) }
     var eatDay by remember { mutableLongStateOf(maxOf(vm.day.value, today())) }

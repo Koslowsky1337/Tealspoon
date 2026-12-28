@@ -199,9 +199,12 @@ def ohne_barcode():
     tap("Produkt ohne Barcode hinzufügen")
     tap("Apfel, Reis, Skyr", exact=False)
     write("tomaten")
-    see("Tomate roh")
+    see("Tomate")
     shot("2-suche")
-    tap("Tomate roh")
+    tap("Tomate")
+    see("Wie wiegst du es?")
+    shot("form")
+    tap("roh")
     see("Nährwerte")
     shot("3-tomate")
 
@@ -211,7 +214,7 @@ def tagebuch():
     shot("1-heute")
     scroll()
     shot("2-mahlzeiten")
-    tap("Hafer Flocken")
+    tap("Haferflocken")
     see("Änderung speichern")
     shot("3-aendern")
     tap("Änderung speichern")
@@ -228,6 +231,52 @@ def rezepte():
     shot("3-pro-100g")
     tap("Eintragen")
     shot("4-eintragen")
+
+
+def rezept_neu():
+    """Zutaten sammeln, nacheinander scannen, Mengen, Schritte."""
+    fresh(demo=True)
+    close_hint()
+    tap("Rezepte", last=True)
+    tap("Neues Rezept")
+    tap("Name")
+    write("Pfannkuchen")
+    tap("Anlegen")
+    see("Zutaten sammeln")
+    shot("1-sammeln")
+    tap("Mehl, Milch, Tomate …")
+    write("mehl")
+    time.sleep(1.5)
+    tap("Weizenmehl, Type 405")
+    see("Weiter mit einer Zutat")
+    shot("2-datenbank")
+    back()
+    tap("Nacheinander scannen")
+    time.sleep(2)
+    for code in ("4000540000108", "4000417025005", "3017620422003"):
+        tap("Barcode")
+        write(code)
+        tap("Dazu")
+        time.sleep(4)
+    see("Fertig, 3 Zutaten")
+    shot("3-scannen")
+    tap("Fertig, 3 Zutaten")
+    see("Wie viel kommt ins ganze Rezept?")
+    shot("4-mengen")
+    tap("Menge")
+    write("250")
+    shot("5-menge")
+    back()
+    tap("Fertig,", exact=False)
+    see("fehlt die Menge")
+    shot("6-rezept")
+    scroll()
+    tap("Schritte aufschreiben (freiwillig)")
+    write("Alles verruehren und ausbacken")
+    tap("Speichern")
+    time.sleep(1)
+    see("Alles verruehren")
+    shot("7-schritte")
 
 
 def pruefung():
@@ -538,7 +587,7 @@ def update():
     shot("2-angaben-noch-da")
 
 
-FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
+FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

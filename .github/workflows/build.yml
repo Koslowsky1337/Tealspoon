@@ -99,4 +99,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.4.${GITHUB_RUN_NUMBER}" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 0.4.${GITHUB_RUN_NUMBER}" --notes "Automatisch gebaut. **Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** zum Ausprobieren, mit Testbereich in den Einstellungen.$(cat hinweis.txt)"
+          gh release create "v0.5.${GITHUB_RUN_NUMBER}" out/*.apk --target "$GITHUB_SHA" --title "Tealspoon 0.5.${GITHUB_RUN_NUMBER}" --notes "Automatisch gebaut. **Tealspoon.apk** ist die Version zum Behalten, **Tealspoon-Test.apk** zum Ausprobieren, mit Testbereich in den Einstellungen.$(cat hinweis.txt)"

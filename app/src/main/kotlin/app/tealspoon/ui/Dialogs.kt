@@ -69,6 +69,7 @@ fun AmountSheet(
     totals: (Double) -> Totals, confirm: String, onClose: () -> Unit,
     modes: List<String>? = null, mode: Int = 0, onMode: (Int) -> Unit = {},
     extra: Pair<String, () -> Unit>? = null, onDelete: (() -> Unit)? = null, day: Long? = null, onDay: (Long) -> Unit = {},
+    states: List<String> = emptyList(), state: Int = 0, onState: (Int) -> Unit = {},
     onConfirm: (Double, Int) -> Unit,
 ) {
     var text by remember(mode) { mutableStateOf(plain(start)) }
@@ -79,6 +80,7 @@ fun AmountSheet(
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
             if (modes != null) Segments(modes, mode, onMode)
+            if (states.isNotEmpty()) Chips { states.forEachIndexed { i, l -> Chip(l, state == i, { onState(i) }) } }
             Field("Menge", text, { text = it }, Modifier.fillMaxWidth(), number = true, suffix = unit, last = true)
             if (quick.isNotEmpty()) Chips { quick.forEach { (l, v) -> Chip(l, amount == v, { text = plain(v) }) } }
             if (meal != null) Chips { MEALS.forEachIndexed { i, l -> Chip(l, m == i, { m = i }) } }

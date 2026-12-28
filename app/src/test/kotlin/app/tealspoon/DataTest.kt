@@ -38,21 +38,42 @@ class DataTest {
 
     @Test fun blsFileIsCompleteAndSearchable() {
         val file = listOf(File("src/main/assets/bls.tsv"), File("app/src/main/assets/bls.tsv")).first { it.exists() }
-        val foods = file.readLines().mapNotNull(Bls::parse)
-        assertEquals(7140, foods.size)
-        assertTrue(foods.all { FoodGroup.of(it.code) != null })
+        val rows = file.readLines().mapNotNull(Bls::parse)
+        val foods = Bls.group(rows)
+        assertEquals(file.readLines().size, rows.size)
+        assertTrue("${foods.size}", foods.size in 2900..3200)
+        assertTrue(rows.all { FoodGroup.of(it.code) != null })
+        assertEquals("Codes doppelt", rows.size, rows.map { it.code }.toSet().size)
+        assertEquals("Namen doppelt", rows.size, foods.flatMap { it.foods }.map { it.name }.toSet().size)
         fun first(q: String) = Bls.search(foods, q, 5).map { it.name }
-        assertEquals("Banane roh", first("banane").first())
-        assertEquals("Apfel roh", first("Apfel").first())
-        assertEquals("Hafer Flocken", first("haferflocken").first())
-        assertEquals("Hühnerei roh", first("Ei").first())
-        assertEquals("Reis poliert, roh", first("reis").first())
-        assertEquals("Karotte/Möhre, roh", first("möhre roh").first())
-        assertEquals("Broccoli roh", first("brokkoli").first())
-        assertEquals("Tomate roh", first("Tomaten").first())
-        assertEquals("Apfel roh", first("Äpfel").first())
-        assertTrue(first("Kartoffeln").first().startsWith("Kartoffel "))
+        val want = mapOf(
+            "banane" to "Banane", "Apfel" to "Apfel", "haferflocken" to "Haferflocken", "Ei" to "Ei", "eier" to "Ei", "reis" to "Reis, weiß", "reis gekocht" to "Reis, weiß", "möhre" to "Karotte (Möhre)", "broccoli" to "Brokkoli", "Tomaten" to "Tomate", "Äpfel" to "Apfel",
+            "Kartoffeln" to "Kartoffeln", "kartoffel" to "Kartoffeln", "milch" to "Milch 1,5 % Fett", "vollmilch" to "Milch 3,5 % Fett (Vollmilch)", "hackfleisch" to "Hackfleisch, gemischt", "spaghetti" to "Nudeln", "hähnchen" to "Hähnchenbrustfilet", "speisezwiebel" to "Zwiebel", "döner" to "Döner mit Geflügel",
+            "quark" to "Magerquark", "käse" to "Gouda 48 % Fett i. Tr.", "hüttenkäse" to "Körniger Frischkäse, mager (Hüttenkäse)", "peperoni" to "Chilischote, rot", "kichererbsen" to "Kichererbsen", "schnitzel" to "Schweineschnitzel",
+        )
+        val wrong = want.mapNotNull { (q, n) -> first(q).firstOrNull().let { if (it == n) null else "$q: $it statt $n" } }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
         assertTrue(first("xyzxyz").isEmpty())
+    }
+
+    /** Rezepte legt man selbst an. In der Liste stehen nur Zutaten und Fertiges, jedes einmal mit seinen Formen. */
+    @Test fun blsHasNoDishes() {
+        val file = listOf(File("src/main/assets/bls.tsv"), File("app/src/main/assets/bls.tsv")).first { it.exists() }
+        val foods = Bls.group(file.readLines().mapNotNull(Bls::parse))
+        for (dish in listOf("Pfannkuchen", "Kartoffelsalat", "Gulasch mit", "Auflauf", "Eintopf", "Lasagne", "Rührei")) assertTrue(dish, foods.none { it.name.startsWith(dish) })
+        val rice = foods.first { it.name == "Reis, weiß" }
+        assertEquals(listOf("roh", "gekocht"), rice.states)
+        assertEquals("Reis, weiß, gekocht", rice.foods[1].name)
+        assertTrue(rice.foods[0].nutrition.kcal > 2 * rice.foods[1].nutrition.kcal)
+        assertEquals(listOf("roh", "gekocht", "gebraten", "geschmort", "gegrillt"), foods.first { it.name == "Hähnchenbrustfilet" }.states)
+        assertEquals("Banane", foods.first { it.name == "Banane" }.first.name)
+        assertTrue(foods.all { g -> g.foods.map { it.state }.toSet().size == g.foods.size })
+    }
+
+    @Test fun recipeStepsAreOptional() {
+        assertTrue(Recipe(name = "Pfannkuchen").stepList.isEmpty())
+        assertEquals(listOf("Mehl und Milch verrühren", "Ausbacken"), Recipe(name = "Pfannkuchen", steps = "Mehl und Milch verrühren\n\n  Ausbacken \n").stepList)
+        assertEquals("Menge fehlt", Shopping.amount(0.0, "g"))
     }
 
     /** Ein Backup aus Version 0.1 kennt die neuen Felder nicht und muss trotzdem vollständig ankommen. */

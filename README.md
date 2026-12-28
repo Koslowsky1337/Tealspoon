@@ -32,7 +32,7 @@ Geht der Schlüssel verloren, sind keine Updates mehr möglich, nur noch eine Ne
 | `app/src/main/kotlin/app/tealspoon/core` | Berechnungen ohne Android-Abhängigkeit, vollständig getestet |
 | `app/src/main/kotlin/app/tealspoon/data` | Datenbank, Open Food Facts, Lebensmittelliste, Backup, Hintergrundprüfung |
 | `app/src/main/kotlin/app/tealspoon/ui` | Oberfläche |
-| `app/src/main/assets/bls.tsv` | Lebensmittel aus dem Bundeslebensmittelschlüssel, erzeugt mit `tools/bls_to_tsv.py` |
+| `app/src/main/assets/bls.tsv` | Zutaten und fertige Produkte aus dem Bundeslebensmittelschlüssel, erzeugt mit `tools/bls_to_tsv.py` und `tools/bls_aufraeumen.py` |
 | `app/src/main/assets/food_icons.tsv` | Lebensmittelbilder, erzeugt mit `tools/food_icons.py` |
 | `app/src/debug` | Testbereich und Selbsttest, nur in der Test-App |
 | `docs/BERECHNUNGEN.md` | Formeln, Quellen und Grenzen |
@@ -42,7 +42,7 @@ Bauen: `./gradlew testDebugUnitTest assembleDebug`
 ## Daten und Lizenzen
 
 - Gescannte Produkte: [Open Food Facts](https://world.openfoodfacts.org), Daten unter ODbL, Bilder unter CC BY-SA. Höchstens 15 Produktabfragen pro Minute. Wird die Datenbank der App weitergegeben, gelten die Bedingungen der ODbL.
-- Allgemeine Lebensmittel: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. Frei nutzbar, auch für Apps.
+- Allgemeine Lebensmittel: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. Frei nutzbar, auch für Apps. Die Nährwerte sind unverändert. Gerichte und Doppeltes fehlen, Namen sind vereinfacht, Zubereitungen zusammengefasst.
 - Schrift: Barlow, SIL Open Font License (`docs/OFL-Barlow.txt`).
 - Lebensmittelbilder: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), Microsoft Corporation, MIT License.
 

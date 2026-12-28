@@ -1,9 +1,11 @@
 package app.tealspoon
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
@@ -199,15 +201,15 @@ object Tour {
         delay(800)
 
         step("Lebensmittel suchen und eintragen") {
-            r.tap("Snacks"); r.write("Apfel, Reis, Skyr", "tomaten"); r.tap("Tomate roh"); r.tap("150 g"); r.tap("Eintragen")
-            r.until("Eintrag fehlt oder falsch") { dao.allDiary().any { it.day == t && it.name == "Tomate roh" && it.amount == 150.0 && !it.planned && it.kcal in 20.0..45.0 } }
-            r.see("Tomate roh")
+            r.tap("Snacks"); r.write("Apfel, Reis, Skyr", "tomaten"); r.tap("Tomate"); r.tap("gekocht"); r.tap("roh"); r.tap("150 g"); r.tap("Eintragen")
+            r.until("Eintrag fehlt oder falsch") { dao.allDiary().any { it.day == t && it.name == "Tomate, roh" && it.amount == 150.0 && !it.planned && it.kcal in 20.0..45.0 } }
+            r.see("Tomate, roh")
         }
         step("Eintrag ändern und löschen") {
-            r.tap("Tomate roh"); r.write("Menge", "300"); r.tap("Änderung speichern")
-            r.until("Menge nicht geändert") { dao.allDiary().any { it.name == "Tomate roh" && it.amount == 300.0 } }
-            r.tap("Tomate roh"); r.tap("Eintrag löschen")
-            r.until("Eintrag nicht gelöscht") { dao.allDiary().none { it.name == "Tomate roh" } }
+            r.tap("Tomate, roh"); r.write("Menge", "300"); r.tap("Änderung speichern")
+            r.until("Menge nicht geändert") { dao.allDiary().any { it.name == "Tomate, roh" && it.amount == 300.0 } }
+            r.tap("Tomate, roh"); r.tap("Eintrag löschen")
+            r.until("Eintrag nicht gelöscht") { dao.allDiary().none { it.name == "Tomate, roh" } }
         }
         step("Produkt selbst anlegen") {
             r.tap("Produkte"); r.tap("Produkt ohne Barcode hinzufügen"); r.tap("Selbst anlegen")
@@ -224,8 +226,22 @@ object Tour {
         step("Neues Rezept") {
             r.tap("Rezepte"); r.tap("Neues Rezept"); r.write("Name", "Testrezept"); r.tap("Anlegen", part = true)
             r.until("Rezept fehlt") { dao.allRecipes().any { it.name == "Testrezept" } }
-            r.tap("Zutat hinzufügen"); r.tap("Rote Linsen"); r.tap("Zum Rezept hinzufügen")
-            r.until("Zutat fehlt") { val id = dao.allRecipes().first { it.name == "Testrezept" }.id; dao.allItems().any { it.recipeId == id } }
+            suspend fun items() = dao.allRecipes().first { it.name == "Testrezept" }.let { dao.itemsOf(it.id) }
+            r.see("Zutaten sammeln"); r.tap("Rote Linsen")
+            r.until("eigenes Produkt fehlt") { items().singleOrNull()?.amount == 0.0 }
+            r.write("Mehl, Milch, Tomate", "kartoffel"); r.tap("Kartoffeln"); r.tap("gekocht", part = true)
+            r.until("Zutat aus der Datenbank fehlt") { items().size == 2 && dao.allProducts().any { it.name == "Kartoffeln, gekocht" } }
+            if (a.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                r.tap("Nacheinander scannen", part = true)
+                r.write("Barcode", "4000540000108"); r.tap("Dazu"); r.until("erster Barcode fehlt", 15_000) { items().size == 3 }
+                r.write("Barcode", "4000417025005"); r.tap("Dazu"); r.until("zweiter Barcode fehlt", 15_000) { items().size == 4 }
+                r.tap("Fertig, 2 Zutaten")
+            } else r.tap("Weiter mit 2 Zutaten")
+            r.see("Wie viel kommt ins ganze Rezept?"); r.write("Menge", "250")
+            r.until("Menge nicht gespeichert") { items().first().amount == 250.0 }
+            r.tap("Fertig,", part = true); r.see("fehlt die Menge"); r.tap("Schritte aufschreiben (freiwillig)")
+            r.write("Schritte", "Linsen waschen\nAlles kochen"); r.tap("Speichern"); r.see("Alles kochen")
+            r.until("Schritte fehlen") { dao.allRecipes().first { it.name == "Testrezept" }.stepList.size == 2 }
         }
         step("Sport eintragen") {
             r.tap("Ja"); r.tap("Joggen, eigenes Tempo"); r.tap("Sport speichern")

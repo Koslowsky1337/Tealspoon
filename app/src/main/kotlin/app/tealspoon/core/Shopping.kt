@@ -18,7 +18,7 @@ enum class Aisle(val label: String) {
     companion object {
         /** Aus dem Code des Bundeslebensmittelschlüssels. */
         fun ofBls(code: String, name: String = ""): Aisle = when {
-            "tiefgefroren" in name -> FROZEN
+            "tiefgefroren" in name || "tiefgekühlt" in name -> FROZEN
             code.startsWith("E1") -> CHILLED // Eier
             else -> when (code.firstOrNull()) {
                 'F', 'G', 'K' -> PRODUCE
@@ -94,6 +94,7 @@ object Shopping {
 
     /** 1.250 g wird 1,25 kg. Kleine Mengen auf ganze Gramm aufgerundet. */
     fun amount(v: Double, unit: String): String {
+        if (v <= 0) return "Menge fehlt"
         if (unit == "Portion") return if (v <= 1) "1 Portion" else "${ceil(v - 0.001).toLong()} Portionen"
         val whole = ceil(v - 0.001).toLong().coerceAtLeast(1)
         if (whole < 1000) return "$whole $unit"
@@ -119,5 +120,6 @@ object Shopping {
         return (count * value * factor).takeIf { base == unit && it > 0 }
     }
 
-    private fun cleanName(name: String) = name.removeSuffix(" roh").removeSuffix(",").trim()
+    /** Eingekauft wird immer roh, das Wort ist auf der Liste überflüssig. */
+    private fun cleanName(name: String) = name.removeSuffix(" roh").removeSuffix(" trocken").removeSuffix(",").trim()
 }

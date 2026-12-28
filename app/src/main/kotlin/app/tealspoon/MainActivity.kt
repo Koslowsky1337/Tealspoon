@@ -58,7 +58,9 @@ import app.tealspoon.data.Notify
 import app.tealspoon.data.Open
 import app.tealspoon.ui.AchievementsScreen
 import app.tealspoon.ui.BodyScreen
+import app.tealspoon.ui.AmountsScreen
 import app.tealspoon.ui.C
+import app.tealspoon.ui.CollectScreen
 import app.tealspoon.ui.Corner
 import app.tealspoon.ui.EditProductScreen
 import app.tealspoon.ui.I
@@ -73,6 +75,7 @@ import app.tealspoon.ui.ReviewScreen
 import app.tealspoon.ui.ScanScreen
 import app.tealspoon.ui.ScienceScreen
 import app.tealspoon.ui.SettingsScreen
+import app.tealspoon.ui.SeriesScreen
 import app.tealspoon.ui.SetupScreen
 import app.tealspoon.ui.ShoppingScreen
 import app.tealspoon.ui.SportQuestion
@@ -178,9 +181,15 @@ private fun Routes(vm: MainVm, nav: NavHostController, go: (String) -> Unit, fro
         composable("review/{id}", listOf(long)) { ReviewScreen(vm, it.arguments!!.getLong("id"), back) }
         composable("recipe/{id}", listOf(long)) { RecipeScreen(vm, it.arguments!!.getLong("id"), back, go) }
         composable(
-            "edit/{id}?barcode={barcode}&name={name}",
-            listOf(long, navArgument("barcode") { nullable = true; defaultValue = null }, navArgument("name") { nullable = true; defaultValue = null }),
-        ) { EditProductScreen(vm, it.arguments!!.getLong("id"), it.arguments?.getString("barcode"), it.arguments?.getString("name").orEmpty(), back, go) }
+            "edit/{id}?barcode={barcode}&name={name}&recipe={recipe}",
+            listOf(long, navArgument("barcode") { nullable = true; defaultValue = null }, navArgument("name") { nullable = true; defaultValue = null }, navArgument("recipe") { type = NavType.LongType; defaultValue = 0L }),
+        ) { EditProductScreen(vm, it.arguments!!.getLong("id"), it.arguments?.getString("barcode"), it.arguments?.getString("name").orEmpty(), it.arguments!!.getLong("recipe"), back, go) }
+        composable("collect/{id}", listOf(long)) { CollectScreen(vm, it.arguments!!.getLong("id"), back, go) }
+        composable("series/{id}", listOf(long)) { e ->
+            val id = e.arguments!!.getLong("id")
+            SeriesScreen(vm, id, back, go) { nav.navigate("amounts/$id") { popUpTo("series/{id}") { inclusive = true } } }
+        }
+        composable("amounts/{id}", listOf(long)) { AmountsScreen(vm, it.arguments!!.getLong("id"), back) { if (!nav.popBackStack("recipe/{id}", false)) back() } }
         composable(
             "pick/{target}/{a}/{b}",
             listOf(navArgument("target") { type = NavType.StringType }, navArgument("a") { type = NavType.LongType }, navArgument("b") { type = NavType.IntType }),

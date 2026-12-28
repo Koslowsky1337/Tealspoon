@@ -64,7 +64,11 @@ data class Recipe(
     val portions: Int = 2,
     val cookedWeight: Double? = null,
     val createdAt: Long = 0,
-)
+    /** Zubereitung, jede Zeile ist ein Schritt. Freiwillig. */
+    val steps: String = "",
+) {
+    val stepList: List<String> get() = steps.lines().map { it.trim() }.filter { it.isNotEmpty() }
+}
 
 @Serializable
 @Entity(tableName = "recipe_item", indices = [Index("recipeId"), Index("productId")])
@@ -72,6 +76,7 @@ data class RecipeItem(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val recipeId: Long,
     val productId: Long,
+    /** 0 heißt: gesammelt, die Menge fehlt noch. */
     val amount: Double,
 )
 

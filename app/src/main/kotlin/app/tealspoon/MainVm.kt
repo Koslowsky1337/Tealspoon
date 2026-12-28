@@ -114,6 +114,13 @@ fun daySum(day: Long, entries: List<DiaryEntry>, body: BodyState): DaySum {
 
 data class ScanUi(val busy: Boolean = false, val result: ScanResult? = null)
 
+/** Was beim Nacheinander-Scannen aus einem Barcode wurde. */
+enum class SeriesState { ADDED, KNOWN, MISSING, INCOMPLETE, FAILED }
+
+data class SeriesItem(val barcode: String, val name: String, val state: SeriesState, val draft: OffProduct? = null)
+
+data class SeriesUi(val busy: Boolean = false, val items: List<SeriesItem> = emptyList())
+
 data class CheckUi(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val message: String? = null)
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -348,8 +355,44 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
 
     fun update(r: Recipe) = viewModelScope.launch { dao.update(r) }
     fun deleteRecipe(r: Recipe) = viewModelScope.launch { repo.removeRecipe(r) }
-    fun addIngredient(recipeId: Long, productId: Long, amount: Double) = viewModelScope.launch {
-        dao.insert(RecipeItem(recipeId = recipeId, productId = productId, amount = amount))
+    fun setAmount(i: RecipeItem, amount: Double) = viewModelScope.launch { dao.setAmount(i.id, amount) }
+
+    /** Legt eine Zutat ohne Menge ins Rezept. Was schon drin ist, kommt nicht doppelt dazu. */
+    suspend fun collect(recipeId: Long, productId: Long): Boolean {
+        if (dao.itemsOf(recipeId).any { it.productId == productId }) return false
+        dao.insert(RecipeItem(recipeId = recipeId, productId = productId, amount = 0.0))
+        return true
+    }
+
+    val series = MutableStateFlow(SeriesUi())
+
+    fun startSeries() { series.value = SeriesUi() }
+
+    /** Die Kamera meldet dieselbe Packung immer wieder. Nur neue und beim letzten Mal gescheiterte Barcodes zählen. */
+    fun onSeries(code: String, recipeId: Long) {
+        val now = series.value
+        if (now.busy || now.items.any { it.barcode == code && it.state != SeriesState.FAILED }) return
+        series.value = now.copy(busy = true)
+        viewModelScope.launch {
+            val item = when (val r = repo.scan(code)) {
+                is ScanResult.Saved -> {
+                    if (!r.known) viewModelScope.launch { repo.fetchImage(r.productId) }
+                    SeriesItem(code, dao.product(r.productId)?.name ?: code, if (collect(recipeId, r.productId)) SeriesState.ADDED else SeriesState.KNOWN)
+                }
+                is ScanResult.Incomplete -> SeriesItem(code, r.draft.name.ifEmpty { "Barcode $code" }, SeriesState.INCOMPLETE, r.draft)
+                is ScanResult.NotFound -> SeriesItem(code, "Barcode $code", SeriesState.MISSING)
+                is ScanResult.Failed -> SeriesItem(code, "Barcode $code", SeriesState.FAILED)
+            }
+            DebugTools.log("Zutat $code: ${item.state}")
+            series.value = SeriesUi(items = series.value.items.filter { it.barcode != code } + item)
+        }
+    }
+
+    /** Ein von Hand ergänztes Produkt kommt gleich mit ins Rezept. */
+    fun collectNew(recipeId: Long, productId: Long) = viewModelScope.launch {
+        collect(recipeId, productId)
+        val p = dao.product(productId) ?: return@launch
+        series.value = series.value.let { s -> s.copy(items = s.items.map { if (it.barcode == p.barcode) it.copy(name = p.name, state = SeriesState.ADDED, draft = null) else it }) }
     }
     fun update(i: RecipeItem) = viewModelScope.launch { dao.update(i) }
     fun delete(i: RecipeItem) = viewModelScope.launch { dao.delete(i) }

@@ -163,7 +163,7 @@ object DebugTools {
         check("Berechnungen") {
             ok(near(Science.bmi(82.0, 178.0), 25.9) && near(Science.restingMifflin(Sex.MALE, 82.0, 178.0, 34), 1767.5) && near(Science.restingCunningham(82.0, 20.0), 1787.0), "Ergebnis weicht ab")
         }
-        check("Lebensmittelliste und Suche") { ok(Bls(context).search("tomaten").firstOrNull()?.name == "Tomate roh", "falscher Treffer") }
+        check("Lebensmittelliste und Suche") { val list = Bls(context); ok(list.search("tomaten").firstOrNull()?.name == "Tomate" && list.search("reis gekocht").firstOrNull()?.states == listOf("roh", "gekocht") && list.search("kartoffelsalat").isEmpty(), "falscher Treffer") }
         val api = OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)")
         var product: OffProduct? = null
         check("Produktabfrage im Internet") {

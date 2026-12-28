@@ -147,7 +147,7 @@ fun ScanScreen(vm: MainVm, back: () -> Unit, open: (String) -> Unit) {
 }
 
 @Composable
-private fun BarcodeField(value: String, onChange: (String) -> Unit, error: String?, modifier: Modifier) =
+internal fun BarcodeField(value: String, onChange: (String) -> Unit, error: String?, modifier: Modifier) =
     androidx.compose.material3.TextField(
         value, { v -> if (v.length <= 14 && v.all { it in '0'..'9' }) onChange(v) }, modifier,
         label = { androidx.compose.material3.Text("Barcode") }, isError = error != null,
@@ -161,7 +161,7 @@ private fun BarcodeField(value: String, onChange: (String) -> Unit, error: Strin
 
 /** Vier Ecken als Zielrahmen. */
 @Composable
-private fun Frame() = Canvas(Modifier.fillMaxSize()) {
+internal fun Frame() = Canvas(Modifier.fillMaxSize()) {
     val w = minOf(size.width * .72f, 340.dp.toPx())
     val h = w * .62f
     val l = (size.width - w) / 2
@@ -176,7 +176,7 @@ private fun Frame() = Canvas(Modifier.fillMaxSize()) {
 }
 
 @Composable
-private fun CameraView(torch: Boolean, active: Boolean, onCode: (String) -> Unit) {
+internal fun CameraView(torch: Boolean, active: Boolean, onCode: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }

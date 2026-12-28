@@ -162,7 +162,7 @@ private val sources = listOf(
 
 private val data = listOf(
     Src("Gescannte Produkte", "Daten unter der Open Database License, Bilder unter CC BY-SA. Freiwillige pflegen die Angaben, Fehler sind möglich.", "Open Food Facts", "https://world.openfoodfacts.org"),
-    Src("Allgemeine Lebensmittel", "7.140 Lebensmittel und Gerichte. Fotos gibt es dort nicht, die App zeigt passende Bildchen.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
+    Src("Allgemeine Lebensmittel", "Rund 3.000 Zutaten und fertige Produkte mit den Nährwerten aus dem Original. Gerichte und Doppeltes haben wir weggelassen und die Namen vereinfacht. Fotos gibt es dort nicht, die App zeigt passende Bildchen.", "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut, 2025", "https://blsdb.de"),
     Src("Angebote", "Der Knopf „Angebote“ öffnet eine fremde Seite im Browser und übergibt nur den Suchbegriff. Tealspoon arbeitet nicht mit ihr zusammen und bekommt nichts dafür.", "marktguru Deutschland GmbH", "https://www.marktguru.de"),
 )
 

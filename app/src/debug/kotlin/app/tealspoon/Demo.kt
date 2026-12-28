@@ -169,19 +169,19 @@ object Demo {
         suspend fun own(name: String, brand: String, n: Nutrition, pack: String, aisle: Aisle, pending: Nutrition? = null) = dao.insert(
             Product(source = Source.OFF, name = name, brand = brand, packaging = pack, aisle = aisle.name, nutrition = n, checkedAt = now, createdAt = now, baseline = Json.encodeToString(n), pending = pending?.let { Json.encodeToString(it) }),
         )
-        suspend fun bls(q: String) = repo.productFromBls(repo.bls.search(q).first())
+        suspend fun bls(q: String) = repo.productFromBls(repo.bls.search(q).first().first)
         val pasta = Nutrition(350.0, 13.0, 2.5, 0.5, 64.0, 3.0, 8.0, 0.02)
         val spaghetti = own("Vollkornspaghetti", "Casa Verde", pasta, "500 g", Aisle.PANTRY, pasta.copy(kcal = 354.0, protein = 12.0, carbs = 66.0))
         val tomato = own("Passierte Tomaten", "Casa Verde", Nutrition(32.0, 1.5, 0.2, 0.0, 5.1, 4.2, 1.6, 0.05), "500 g", Aisle.PANTRY)
         val lentils = own("Rote Linsen", "Feldgut", Nutrition(338.0, 23.4, 1.6, 0.2, 52.0, 2.0, 11.0, 0.01), "500 g", Aisle.PANTRY)
         val cheese = own("Hartkäse gerieben", "Hofgut Birke", Nutrition(402.0, 33.0, 30.0, 19.0, 0.0, 0.0, 0.0, 1.6), "150 g", Aisle.CHILLED)
         val bar = own("Proteinriegel Haselnuss", "Hofgut Birke", Nutrition(355.0, 33.0, 12.0, 5.0, 30.0, 4.0, 7.0, 0.4), "45 g", Aisle.SNACKS)
-        val onion = bls("Speisezwiebel roh")
+        val onion = bls("Zwiebel")
         val oil = bls("Olivenöl")
-        val banana = bls("Banane roh")
+        val banana = bls("Banane")
         val oats = bls("Haferflocken")
         val skyr = bls("Skyr")
-        val recipe = dao.insert(Recipe(name = "Linsen-Bolognese", portions = 4, cookedWeight = 2350.0, createdAt = now))
+        val recipe = dao.insert(Recipe(name = "Linsen-Bolognese", portions = 4, cookedWeight = 2350.0, createdAt = now, steps = "Zwiebel würfeln und im Öl glasig braten.\nLinsen und passierte Tomaten dazugeben, 15 Minuten köcheln lassen.\nSpaghetti kochen und mit dem Käse servieren."))
         listOf(lentils to 250.0, tomato to 500.0, spaghetti to 400.0, onion to 150.0, oil to 20.0, cheese to 60.0).forEach { (p, g) -> dao.insert(RecipeItem(recipeId = recipe, productId = p, amount = g)) }
 
         suspend fun eat(day: Long, meal: Int, id: Long, g: Double, planned: Boolean = false) {
