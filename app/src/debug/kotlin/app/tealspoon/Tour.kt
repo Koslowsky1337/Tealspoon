@@ -74,7 +74,7 @@ object Tour {
                     "ok ${(System.currentTimeMillis() - start) / 100 / 10.0} s$skipped"
                 } finally {
                     a.shelf.offline = false; a.shelf.busy = false; a.answer = null
-                    repeat(6) { if (vm.setup.value || r.runCatching { see("Nächster Tag", 200) }.isSuccess) return@repeat; r.back() }
+                    repeat(6) { if (!vm.setup.value && !r.atHome()) r.back() }
                     vm.showToday()
                     delay(200)
                 }
@@ -84,7 +84,7 @@ object Tour {
         step("Einrichtung") {
             r.see("Willkommen bei Tealspoon")
             r.tap("Einrichten"); r.tap("Weiblich"); r.cursor("Tag"); r.tap("Zurück"); r.tap("Männlich")
-            r.cursor("Tag"); r.keys("1451990"); r.see("05"); r.enter()
+            r.cursor("Tag"); r.keys("1451990"); r.see("05"); r.see("1990"); r.enter()
             r.cursor("Größe"); r.keys("178"); r.enter(); r.cursor("Gewicht"); r.keys("82"); r.enter()
             r.tap("Sitzen, stehen und gehen"); r.tap("Weiß ich nicht"); r.tap("Langsam abnehmen")
             val plan = vm.body.value.planFor(t) ?: throw RobotError("kein Tagesziel berechnet")
@@ -334,6 +334,12 @@ object Tour {
             r.tap("Körper")
             born("28121985", LocalDate.of(1985, 12, 28))
             born("7.3.2001", LocalDate.of(2001, 3, 7))
+            r.tap("Geburtsdatum"); r.write("Monat", ""); r.write("Jahr", ""); r.write("Tag", "14051990"); r.cursor("Jahr"); r.see("1990"); r.enter()
+            r.until("eingefügtes Datum falsch") { dao.profileNow()?.birthDay == LocalDate.of(1990, 5, 14).toEpochDay() }
+            delay(300)
+            r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys("5121985", pause = 0); r.cursor("Jahr"); r.see("1985"); r.enter()
+            r.until("schnell getipptes Datum falsch") { dao.profileNow()?.birthDay == LocalDate.of(1985, 12, 5).toEpochDay() }
+            delay(300)
             r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys("1"); r.enter(); r.cursor("Monat"); r.keys("1"); r.enter(); r.cursor("Jahr"); r.keys("1999"); r.enter()
             r.until("Geburtsdatum mit Eingabetaste falsch") { dao.profileNow()?.birthDay == LocalDate.of(1999, 1, 1).toEpochDay() }
             vm.saveProfile { it.copy(birthDay = before) }

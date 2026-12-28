@@ -218,13 +218,13 @@ fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
 
 /**
  * Eingabefeld. Die Eingabetaste springt ins nächste Feld, beim letzten ruft sie [onDone] auf oder schließt die Tastatur.
- * Springt der Cursor in ein Zahlenfeld, ist der alte Wert markiert, und die erste Ziffer ersetzt ihn. Antippen setzt den Cursor wie gewohnt.
+ * Springt der Cursor in ein Zahlenfeld, ist der alte Wert markiert (select), und die erste Ziffer ersetzt ihn. Antippen setzt den Cursor wie gewohnt.
  */
 @Composable
 fun Field(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     number: Boolean = false, suffix: String? = null, error: String? = null, hint: String? = null,
-    bg: Color = C.Surface, last: Boolean = false, onDone: (() -> Unit)? = null,
+    bg: Color = C.Surface, last: Boolean = false, select: Boolean = true, onDone: (() -> Unit)? = null,
 ) {
     var state by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val shown = state.copy(text = value)
@@ -239,7 +239,7 @@ fun Field(
             if (typed && (!number || v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' })) onChange(v)
         },
         modifier = modifier.onFocusChanged {
-            if (number && it.isFocused && !focused) state = state.copy(selection = TextRange(0, state.text.length))
+            if (number && it.isFocused && !focused) state = state.copy(selection = TextRange(if (select) 0 else state.text.length, state.text.length))
             focused = it.isFocused
         }.defaultMinSize(minWidth = 60.dp),
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },

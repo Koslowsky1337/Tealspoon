@@ -451,8 +451,9 @@ def nachricht_nein():
     shot("1-beantwortet")
     adb("shell", "cmd", "statusbar", "collapse")
     start()
-    scroll()
-    see("Kein Sport")
+    back()
+    tap("Heute", last=True)
+    reach("Kein Sport")
     shot("2-kein-sport")
 
 
@@ -475,10 +476,12 @@ def drehen():
         see("Drehkuchen")
         turn(0)
         see("Drehkuchen")
-        back()
-        for _ in range(3):
-            if not find("Heute", wait=2):
+        for _ in range(4):
+            if not find("Rezepte", wait=2):
                 back()
+        shot("1b-produkte")
+        tap("Heute", last=True)
+        time.sleep(1)
         turn(1)
         shot("2-quer")
         tap("Produkt scannen")
@@ -614,7 +617,8 @@ def planen():
     tap("Proteinriegel Haselnuss")
     tap("Einplanen")
     time.sleep(1)
-    scroll()
+    reach("Diesen Tag kopieren")
+    scroll(300)
     tap("Diesen Tag kopieren")
     shot("2-kopieren")
 

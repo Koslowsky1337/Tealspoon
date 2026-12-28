@@ -28,7 +28,7 @@ object Looks {
         }
         suspend fun close() = r.tap("Tabelle schließen")
         suspend fun home() {
-            repeat(6) { if (r.runCatching { see("Nächster Tag", 200) }.isSuccess) return@repeat; r.back() }
+            repeat(6) { if (!r.atHome()) r.back() }
             vm.showToday()
             delay(150)
         }

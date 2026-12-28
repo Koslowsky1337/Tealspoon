@@ -59,7 +59,7 @@ import app.tealspoon.core.Goal
 import app.tealspoon.core.Pal
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sex
-import app.tealspoon.core.datePartDone
+import app.tealspoon.core.datePart
 import app.tealspoon.data.SportAnswer
 import app.tealspoon.data.WeightEntry
 import app.tealspoon.today
@@ -286,14 +286,30 @@ fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
     val year = remember { FocusRequester() }
     // Erst springen, wenn die Ziffer übernommen ist. Sonst schreibt das verlassene Feld seinen alten Wert zurück.
     var jump by remember { mutableStateOf<FocusRequester?>(null) }
-    LaunchedEffect(jump) { jump?.let { it.requestFocus(); jump = null } }
+    var carried by remember { mutableStateOf(false) }
+    LaunchedEffect(jump) { jump?.let { it.requestFocus(); jump = null; carried = false } }
+    // Was vor dem Sprung noch ins alte Feld getippt wurde, gehört schon ins nächste.
+    fun typeMonth(v: String) {
+        val p = datePart(v, 12)
+        m = p.value
+        if (!p.done) return
+        if (p.rest.isNotEmpty() && (y.isEmpty() || jump != null)) { y = digits(p.rest, 4); carried = true }
+        jump = year
+    }
+    fun typeDay(v: String) {
+        val p = datePart(v, 31)
+        d = p.value
+        if (!p.done) return
+        if (p.rest.isNotEmpty() && (m.isEmpty() || jump != null)) { carried = true; typeMonth(p.rest) }
+        if (jump != year) jump = month
+    }
     fun wrong(v: String, max: Int) = if (v.length == 2 && v.toInt() !in 1..max) "1 bis $max" else null
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field("Tag", d, { d = digits(it, 2); if (datePartDone(it, 31)) jump = month },
+        Field("Tag", d, ::typeDay,
             rememberAutoFocus().weight(1f).onFocusChanged { if (!it.isFocused) d = two(d) }, number = true, error = wrong(d, 31))
-        Field("Monat", m, { m = digits(it, 2); if (datePartDone(it, 12)) jump = year },
-            Modifier.weight(1.25f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, error = wrong(m, 12))
-        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.35f).focusRequester(year), number = true, last = true, onDone = save)
+        Field("Monat", m, ::typeMonth,
+            Modifier.weight(1.25f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, select = !carried, error = wrong(m, 12))
+        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.35f).focusRequester(year), number = true, select = !carried, last = true, onDone = save)
     }
     if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
     Gap(14.dp)

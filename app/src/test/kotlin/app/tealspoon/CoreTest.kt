@@ -52,10 +52,23 @@ class CoreTest {
 
 class DateInputTest {
     @Test fun jumpsOnlyWhenDayOrMonthIsComplete() {
-        listOf("28", "4", "9", "05", "31", "1.", "3,").forEach { assertTrue(it, datePartDone(it, 31)) }
-        listOf("", "1", "2", "3", "0", "00", "32", "39", ".", ".1").forEach { assertFalse(it, datePartDone(it, 31)) }
-        listOf("2", "9", "10", "12", "01", "1.").forEach { assertTrue(it, datePartDone(it, 12)) }
-        listOf("1", "0", "13", "19", "00").forEach { assertFalse(it, datePartDone(it, 12)) }
+        listOf("28", "4", "9", "05", "31", "1.", "3,").forEach { assertTrue(it, datePart(it, 31).done) }
+        listOf("", "1", "2", "3", "0", "00", "32", "39", ".", ".1").forEach { assertFalse(it, datePart(it, 31).done) }
+        listOf("2", "9", "10", "12", "01", "1.").forEach { assertTrue(it, datePart(it, 12).done) }
+        listOf("1", "0", "13", "19", "00").forEach { assertFalse(it, datePart(it, 12).done) }
+    }
+
+    @Test fun fastTypingLosesNothing() {
+        fun all(text: String): String {
+            val d = datePart(text, 31)
+            val m = datePart(d.rest, 12)
+            return "${d.value}/${m.value}/${m.rest}"
+        }
+        assertEquals("28/12/1985", all("28121985"))
+        assertEquals("14/5/1990", all("1451990"))
+        assertEquals("5/12/1985", all("5121985"))
+        assertEquals("1/5/1990", all("1.5.1990"))
+        assertEquals("28/1/", all("281"))
     }
 }
 

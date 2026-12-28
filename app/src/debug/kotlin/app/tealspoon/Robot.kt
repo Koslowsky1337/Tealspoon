@@ -217,6 +217,9 @@ class Robot(private val activity: TourActivity) {
 
     suspend fun see(label: String, ms: Long = 8_000) { find(label, ms) { matches(it, label, true) } }
 
+    /** Ist die Startseite wirklich vorn? Beim Zurückgehen liegen kurz beide Seiten übereinander. */
+    suspend fun atHome(): Boolean = runCatching { until("nicht auf der Startseite", 300) { nodes().let { l -> l.any { matches(it, "Nächster Tag", false) } && l.none { matches(it, "Zurück", false) } } } }.isSuccess
+
     /** Etwas darf nicht (mehr) zu sehen sein. */
     suspend fun gone(label: String, part: Boolean = true) = until("„$label“ ist noch zu sehen", 3_000) { nodes().none { matches(it, label, part) } }
 
@@ -241,9 +244,9 @@ class Robot(private val activity: TourActivity) {
     }
 
     /** Tippt Zeichen für Zeichen dort, wo der Cursor gerade steht. So zeigt sich, ob er von selbst weiterspringt. */
-    suspend fun keys(text: String) = text.forEach { c ->
+    suspend fun keys(text: String, pause: Long = 90) = text.forEach { c ->
         find("Eingabefeld mit Cursor", 4_000, false, ::focused).config[SemanticsActions.InsertTextAtCursor].action?.invoke(AnnotatedString("$c"))
-        delay(90)
+        if (pause > 0) delay(pause)
     }
 
     /** Die Eingabetaste der Tastatur. */
