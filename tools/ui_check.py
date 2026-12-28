@@ -338,7 +338,7 @@ def sport():
 def sport_nein_spaeter():
     fresh(demo=True)
     tap("Später")
-    see("heute Abend eine Erinnerung")
+    see("Du wolltest es später eintragen")  # ob noch eine Erinnerung kommt, hängt von der Uhrzeit ab
     shot("1-spaeter")
     tap("Nein")
     see("Kein Sport")

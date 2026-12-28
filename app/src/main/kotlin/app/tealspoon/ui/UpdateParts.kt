@@ -38,7 +38,7 @@ fun UpdatePart(vm: MainVm, u: UpdateUi) {
             }
         }
         MainButton("Herunterladen", { vm.loadUpdate(context) }, Modifier.fillMaxWidth())
-        Txt("Dein Browser lädt die Datei, ${megabytes(found.size)}. Öffne sie danach und tippe auf „Aktualisieren“. Deine Daten bleiben erhalten.", T.small, C.Soft)
+        Txt("Dein Browser lädt die Datei${if (found.size > 0) ", ${megabytes(found.size)}" else ""}. Öffne sie danach und tippe auf „Aktualisieren“. Deine Daten bleiben erhalten.", T.small, C.Soft)
     }
     u.message?.let { Hint(it) }
 }

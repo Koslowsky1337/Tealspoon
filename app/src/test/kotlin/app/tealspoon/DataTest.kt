@@ -165,12 +165,21 @@ class DataTest {
         assertNull(Updates.parse("""{"message":"API rate limit exceeded"}""", false)); assertNull(Updates.parse("<html>", false))
     }
 
+    @Test fun releaseFromLink() {
+        val u = Updates.fromLink("https://github.com/Koslowsky1337/Tealspoon/releases/tag/v1.1.40", test = false)!!
+        assertEquals("1.1.40", u.version); assertEquals(40, u.code); assertEquals("https://github.com/Koslowsky1337/Tealspoon/releases/download/v1.1.40/Tealspoon.apk", u.url)
+        assertTrue(Updates.fromLink("https://github.com/Koslowsky1337/Tealspoon/releases/tag/v1.1.40", test = true)!!.url.endsWith("/v1.1.40/Tealspoon-Test.apk"))
+        for (bad in listOf(null, "", "https://github.com/login", "https://github.com/jemand/Tealspoon/releases/tag/v1.1.40", "https://github.com/Koslowsky1337/Tealspoon/releases/tag/v1.1.40/../x", "https://github.com/Koslowsky1337/Tealspoon/releases/tag/screenshots")) assertNull("$bad", Updates.fromLink(bad, false))
+    }
+
+    /** Derselbe Weg wie in der App. Er muss auch gehen, wenn die Schnittstelle wegen zu vieler Abfragen ablehnt. */
     @Test fun liveRelease() {
         assumeTrue(System.getenv("LIVE_API") == "1")
-        val text = java.net.URL("https://api.github.com/repos/${Updates.REPO}/releases/latest").openStream().use { it.readBytes().decodeToString() }
-        val u = Updates.parse(text, test = false)
+        val u = runBlocking { object : Updates() { override val installed = 1 }.latest() }
         println("LIVE Update -> $u")
-        assertTrue("$u", u != null && u.code >= 35 && u.size > 5_000_000)
+        assertTrue("$u", u.code >= 35 && u.url.startsWith("https://github.com/${Updates.REPO}/releases/download/v1."))
+        val same = runBlocking { object : Updates() { override val installed = 1_000_000 }.latest() }
+        assertEquals(u.code, same.code)
     }
 
     /** Fragt die echte Schnittstelle ab. Läuft nur, wenn LIVE_API gesetzt ist. */

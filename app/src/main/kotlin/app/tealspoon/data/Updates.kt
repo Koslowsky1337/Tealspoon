@@ -13,7 +13,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Eine stabile Version auf GitHub. code ist die laufende Nummer am Ende, daran erkennt Android die neuere App. */
+/** Eine stabile Version auf GitHub. code ist die laufende Nummer am Ende, daran erkennt Android die neuere App. size 0: unbekannt. */
 @Serializable
 data class Update(val version: String, val code: Int, val news: List<String>, val url: String, val size: Long)
 
@@ -23,10 +23,27 @@ open class Updates {
 
     /** Die neueste stabile Version. Testversionen liefert GitHub unter dieser Adresse nicht. */
     open suspend fun latest(): Update = withContext(Dispatchers.IO) {
+        val test = BuildConfig.APPLICATION_ID.endsWith(".test")
+        // Die Webseite leitet auf die neueste Version weiter. Das reicht meistens schon und geht beliebig oft.
+        val quick = runCatching { fromLink(newestLink(), test) }.getOrNull()
+        if (quick != null && quick.code <= installed) return@withContext quick
+        // Die Neuigkeiten stehen in der Schnittstelle. Sie erlaubt nur 60 Abfragen in der Stunde für alle, die sich eine Internetadresse teilen.
+        val full = runCatching { details(test) }
+        full.getOrNull() ?: quick ?: throw full.exceptionOrNull()!!
+    }
+
+    private fun newestLink(): String? {
+        val c = connect("https://github.com/$REPO/releases/latest")
+        c.instanceFollowRedirects = false
+        c.requestMethod = "HEAD"
+        return try { c.responseCode; c.getHeaderField("Location") } finally { c.disconnect() }
+    }
+
+    private fun details(test: Boolean): Update {
         val c = connect("https://api.github.com/repos/$REPO/releases/latest")
         try {
             if (c.responseCode != 200) throw IOException("GitHub antwortet mit ${c.responseCode}")
-            parse(c.inputStream.use { it.readBytes().decodeToString() }, BuildConfig.APPLICATION_ID.endsWith(".test")) ?: throw IOException("Keine passende App in der Antwort")
+            return parse(c.inputStream.use { it.readBytes().decodeToString() }, test) ?: throw IOException("Keine passende App in der Antwort")
         } finally {
             c.disconnect()
         }
@@ -57,10 +74,19 @@ open class Updates {
         const val FILES = "${BuildConfig.APPLICATION_ID}.files"
         private val json = Json { ignoreUnknownKeys = true }
 
+        private fun file(test: Boolean) = if (test) "Tealspoon-Test.apk" else "Tealspoon.apk"
+
+        /** Aus der Weiterleitung auf die neueste Version, zum Beispiel …/releases/tag/v1.1.40. Neuigkeiten und Größe fehlen dabei. */
+        fun fromLink(link: String?, test: Boolean): Update? {
+            val version = link?.removePrefix("https://github.com/$REPO/releases/tag/v")?.takeIf { it != link && Regex("\\d+\\.\\d+\\.\\d+").matches(it) } ?: return null
+            val code = version.substringAfterLast('.').toIntOrNull() ?: return null
+            return Update(version, code, emptyList(), "https://github.com/$REPO/releases/download/v$version/${file(test)}", 0)
+        }
+
         /** Liest die Antwort von GitHub. test: Die Test-App aktualisiert sich nur mit der Test-App. */
         fun parse(text: String, test: Boolean): Update? {
             val r = runCatching { json.decodeFromString<Release>(text) }.getOrNull() ?: return null
-            val a = r.assets.firstOrNull { it.name == if (test) "Tealspoon-Test.apk" else "Tealspoon.apk" } ?: return null
+            val a = r.assets.firstOrNull { it.name == file(test) } ?: return null
             if (!a.url.startsWith("https://github.com/$REPO/releases/download/")) return null
             val version = r.tag.removePrefix("v")
             val code = version.substringAfterLast('.').toIntOrNull() ?: return null
