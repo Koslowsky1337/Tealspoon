@@ -11,7 +11,7 @@ import time
 import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
-PKG = "app.tealspoon.test"
+PKG = os.environ.get("UI_PKG", "app.tealspoon.test")
 os.makedirs(OUT, exist_ok=True)
 problems = []
 current = ""
@@ -480,7 +480,28 @@ def lizenzen():
     shot("4-text")
 
 
-FEATURES = [einrichtung, woche, planen, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung]
+def update():
+    """Nach der Einrichtung die neue Version darüber installieren. Alles muss noch da sein."""
+    def version():
+        return re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
+    old = version()
+    r = subprocess.run(["adb", "install", "-r", os.environ["UI_NEW_APK"]], capture_output=True, text=True, timeout=180)
+    print("INSTALL", (r.stdout + r.stderr).strip()[-200:], flush=True)
+    if "Success" not in r.stdout:
+        raise Missing("Update abgelehnt: " + (r.stdout + r.stderr).strip()[-160:])
+    print("VERSION", old, "->", version(), flush=True)
+    if version() == old:
+        raise Missing("Version unverändert")
+    start()
+    see("kcal übrig")
+    shot("1-nach-dem-update")
+    tap("Körper", last=True)
+    see("178 cm")
+    see("82,0 kg")
+    shot("2-angaben-noch-da")
+
+
+FEATURES = [einrichtung, woche, planen, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

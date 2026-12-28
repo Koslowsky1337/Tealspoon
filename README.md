@@ -7,16 +7,19 @@ Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Ess
 1. Auf dem Handy unter **Releases** die neueste Version öffnen und die APK laden.
 2. Datei öffnen und die Installation aus dieser Quelle erlauben.
 
-`Tealspoon-Test.apk` ist zum Ausprobieren und hat unter **Einstellungen** (Zahnrad) einen Testbereich mit Selbsttest, Checkliste, Beispieldaten und Protokoll. Der Selbsttest bedient die App mit Beispieldaten in einem eigenen Fenster. Ab Version 0.1.4 lassen sich Testversionen übereinander installieren. Sicher ist das nicht: Baut GitHub länger als eine Woche nichts, kann sich die Testsignatur ändern. Vorher deshalb immer ein Backup speichern. Für den Alltag ist `Tealspoon.apk` gedacht. Die entsteht, sobald der eigene Signaturschlüssel eingerichtet ist.
+- **`Tealspoon.apk`** ist für den Alltag. Neue Versionen lassen sich immer darüber installieren. Bei jedem Bau wird das gegen die letzte Version geprüft, sonst erscheint sie nicht. Es gibt sie, sobald der eigene Signaturschlüssel hinterlegt ist.
+- **`Tealspoon-Test.apk`** ist zum Ausprobieren. Unter **Einstellungen** (Zahnrad) hat sie einen Testbereich mit Selbsttest, Checkliste, Beispieldaten und Protokoll. Der Selbsttest bedient die App mit Beispieldaten in einem eigenen Fenster. Ohne eigenen Signaturschlüssel kann sich ihre Signatur ändern, dann steht ein Hinweis beim Release.
 
-## Signaturschlüssel einrichten (einmalig)
+Beide Apps lassen sich nebeneinander installieren, jede hat ihre eigenen Daten. Mit einem Backup kommen die Daten von der einen in die andere.
+
+## Signaturschlüssel einrichten (einmalig, am besten am PC)
+
+Android nimmt ein Update nur an, wenn es mit demselben Schlüssel unterschrieben ist wie die installierte App.
 
 1. **Actions → Signaturschlüssel erzeugen → Run workflow**
-2. Den fertigen Lauf öffnen und unten **signaturschluessel** herunterladen (nur einen Tag verfügbar).
-3. **Settings → Secrets and variables → Actions → New repository secret**, zwei Stück anlegen:
-   - `KEYSTORE_BASE64` mit dem Inhalt von `KEYSTORE_BASE64.txt`
-   - `KEYSTORE_PASSWORD` mit dem Inhalt von `KEYSTORE_PASSWORD.txt`
-4. Den Download an einem sicheren Ort aufbewahren, zum Beispiel im Passwortmanager. Geht der Schlüssel verloren, lassen sich installierte Apps nicht mehr aktualisieren. Nie ins Repo legen.
+2. Den fertigen Lauf öffnen, unten **signaturschluessel** herunterladen und entpacken (nur einen Tag verfügbar).
+3. **Settings → Secrets and variables → Actions → New repository secret**: Name `SIGNATUR`, Inhalt der ganze Text aus `SIGNATUR.txt`.
+4. Den Download sicher aufbewahren, zum Beispiel im Passwortmanager. Geht der Schlüssel verloren, sind keine Updates mehr möglich, nur noch eine Neuinstallation. Nie ins Repo legen und niemandem schicken.
 5. **Actions → APK bauen → Run workflow**
 
 ## Aufbau

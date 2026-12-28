@@ -33,6 +33,62 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 1
 
+  # Die normale App mit einem Wegwerfschlüssel, der denselben Weg geht wie der echte: erzeugen, als Secret-Zeile lesen, zweimal bauen, übereinander installieren.
+  update:
+    name: Update der normalen App
+    if: ${{ !contains(github.event.head_commit.message, '[nur ') || contains(github.event.head_commit.message, '[nur update]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Zwei Versionen bauen
+        env:
+          TEALSPOON_PROBE: "1"
+        run: |
+          set -eo pipefail
+          tools/neuer_schluessel.sh "$RUNNER_TEMP/probe"
+          SIGNATUR="$(cat "$RUNNER_TEMP/probe/SIGNATUR.txt")"
+          . tools/signatur.sh
+          for n in 1 2; do
+            GITHUB_RUN_NUMBER="$((9000 + n))" ./gradlew assembleRelease --console=plain
+            cp app/build/outputs/apk/release/app-release.apk "v$n.apk"
+          done
+          rm -rf "$RUNNER_TEMP/probe" "$RUNNER_TEMP/release.jks"
+          tools/apk_pruefen.sh update v1.apk v2.apk
+      - name: Platz schaffen und KVM freigeben
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Übereinander installieren
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          UI_PKG: app.tealspoon
+          UI_NEW_APK: v2.apk
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disk-size: 3G
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 tools/ui_check.py v1.apk screens einrichtung update
+      - name: Screenshots ablegen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d screens ] || exit 0
+          (cd screens && zip -q -r ../update.zip .)
+          gh release upload screenshots update.zip --clobber
+
   ui:
     name: ${{ matrix.name }}
     needs: build

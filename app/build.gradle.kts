@@ -40,11 +40,14 @@ android {
             isMinifyEnabled = false
             resValue("string", "app_name", "Tealspoon")
             signingConfig = signingConfigs.findByName("release")
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            // x86_64 nur für die Update-Probe auf dem Emulator.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + if (System.getenv("TEALSPOON_PROBE") != null) listOf("x86_64") else emptyList() }
         }
         debug {
             applicationIdSuffix = ".test"
             resValue("string", "app_name", "Tealspoon Test")
+            // Mit dem eigenen Schlüssel ist auch die Test-App dauerhaft aktualisierbar.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
