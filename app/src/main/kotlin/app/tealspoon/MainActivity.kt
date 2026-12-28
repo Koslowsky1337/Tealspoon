@@ -21,12 +21,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -130,9 +137,11 @@ private val tabs = listOf("today", "products", "recipes", "body")
 @Composable
 internal fun Root(vm: MainVm) {
     LaunchedEffect(Unit) { DebugTools.started() }
+    // Im Querformat liegen Systemleiste und Kameraloch an der Seite.
+    val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     val setup by vm.setup.collectAsStateWithLifecycle()
     if (setup) {
-        Box(Modifier.fillMaxSize().background(C.Ground).statusBarsPadding().navigationBarsPadding()) { SetupScreen(vm) }
+        Box(Modifier.fillMaxSize().background(C.Ground).windowInsetsPadding(sides).statusBarsPadding().navigationBarsPadding()) { SetupScreen(vm) }
         return
     }
     val nav = rememberNavController()
@@ -157,7 +166,7 @@ internal fun Root(vm: MainVm) {
 
     Box(Modifier.fillMaxSize().background(C.Ground)) {
         if (open == Open.SPORT || open == Open.SPORT_YES) SportQuestion(vm, direct = open == Open.SPORT_YES) { vm.open.value = null }
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(sides).statusBarsPadding()) {
             Box(Modifier.weight(1f).then(if (route in tabs) Modifier else Modifier.navigationBarsPadding())) { Routes(vm, nav, ::go, ::fromScan, ::back) }
             NewAchievement(vm, if (route in tabs) Modifier else Modifier.navigationBarsPadding()) { go("achievements") }
             if (route in tabs) NavBar(route) { if (it == "today") vm.showToday(); go(it) }
