@@ -299,7 +299,7 @@ fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
 
 @Composable
 private fun FatSheet(body: BodyState, onClose: () -> Unit, onSave: (Double?) -> Unit) = Sheet(onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading("Körperfettanteil", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         FatForm(body, "Speichern", onSave)
         if (body.profile.bodyFat != null) LineButton("Angabe entfernen", { onSave(null) }, Modifier.fillMaxWidth(), color = C.Outline)

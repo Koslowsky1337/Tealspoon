@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,7 +49,7 @@ fun OffersSheet(name: String, product: Product?, onRemember: (Product, String) -
         search(term)
     }
 
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column {
         Heading("Angebote suchen", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(4.dp)
         Txt("Öffnet ${Offers.SITE}. Nichts dabei? Komm zurück und nimm den nächsten Begriff.", T.body, C.Body)

@@ -349,6 +349,7 @@ fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String,
     val k = parseNumber(kcal)
     val e = parseNumber(protein)
     val result = if (k != null && e != null) Nutrition(k, e, parseNumber(fat), parseNumber(sat), parseNumber(carbs), parseNumber(sugar), parseNumber(fiber), parseNumber(salt)) else null
+    var saving by remember { mutableStateOf(false) }
     val tooMuch = listOf(protein, fat, carbs, fiber, salt).any { (parseNumber(it) ?: 0.0) > 100 } || (k ?: 0.0) > 905
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -380,12 +381,13 @@ fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String,
             Gap(4.dp)
         }
         MainButton("Speichern", {
+            saving = true
             val base = old ?: Product(source = Source.OWN, barcode = barcode ?: draft?.barcode, name = "", nutrition = result!!)
             vm.saveProduct(base.copy(name = name.trim(), brand = brand.trim(), unit = if (liquid) "ml" else "g", nutrition = result!!, packaging = old?.packaging ?: draft?.packaging ?: ""), draft) { newId ->
                 back()
                 if (recipe != 0L) vm.collectNew(recipe, newId) else if (old == null) go("product/$newId")
             }
-        }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = name.isNotBlank() && result != null && !tooMuch)
+        }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = name.isNotBlank() && result != null && !tooMuch && !saving)
     }
 }
 
@@ -604,6 +606,6 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
     }
     item?.let { i ->
         val p = products.firstOrNull { it.id == i.productId }
-        if (p != null) AmountSheet(p.name, p.unit, i.amount, null, emptyList(), { totals(p, it) }, "Speichern", { item = null }, onDelete = { vm.delete(i); item = null }) { a, _ -> vm.update(i.copy(amount = a)); item = null }
+        if (p != null) AmountSheet(p.name, p.unit, i.amount, null, emptyList(), { totals(p, it) }, "Speichern", { item = null }, onDelete = { vm.delete(i); item = null }, deleteText = "Aus dem Rezept entfernen") { a, _ -> vm.update(i.copy(amount = a)); item = null }
     }
 }

@@ -1,0 +1,279 @@
+package app.tealspoon
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import app.tealspoon.data.AppDb
+import app.tealspoon.data.OffProduct
+import app.tealspoon.data.OffResult
+import app.tealspoon.data.OpenFoodFacts
+import app.tealspoon.data.Repo
+import app.tealspoon.ui.TealspoonTheme
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+
+val AGENT = "Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"
+
+/** Produktdatenbank mit erfundenen Packungen, damit auch schlechte Antworten geprüft werden. Alles andere fragt die echte Datenbank. */
+class Shelf : OpenFoodFacts(AGENT) {
+    var offline = false
+    var busy = false
+    val stock = mutableMapOf<String, OffProduct>()
+
+    override suspend fun product(barcode: String): OffResult = when {
+        !barcode.startsWith("20000000") -> super.product(barcode)
+        offline -> OffResult.Offline
+        busy -> OffResult.Busy
+        else -> stock[barcode]?.let { OffResult.Found(it) } ?: OffResult.NotFound
+    }
+
+    companion object {
+        const val MILK = "2000000000114"
+        const val COOKIES = "2000000000220"
+        const val JAM = "2000000000336"
+        const val UNKNOWN = "2000000000442"
+        const val UNKNOWN_2 = "2000000000558"
+        const val COOKIES_2 = "2000000000664"
+
+        fun item(barcode: String, name: String, pack: String, kcal: Double, protein: Double?, unit: String = "g", serving: Double? = null) = OffProduct(
+            barcode, name, "Testhof", pack, unit, kcal, protein, 3.5, 2.3, 4.8, 4.8, 0.0, 0.1, serving, null,
+        )
+    }
+}
+
+/** Andere Bildschirme, auf demselben Handy nachgestellt. */
+data class Look(val name: String, val widthDp: Int?, val font: Float)
+
+/** Die echte App-Oberfläche mit einer Datenbank im Arbeitsspeicher. Der Selbsttest bedient sie, die eigenen Daten bleiben unberührt. */
+class TourActivity : ComponentActivity() {
+    lateinit var repo: Repo
+    lateinit var vm: MainVm
+    val shelf = Shelf()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(Configuration().apply {
+            setLocale(Locale.GERMANY)
+            look?.let { l ->
+                fontScale = l.font
+                val m = newBase.resources.displayMetrics
+                l.widthDp?.let { densityDpi = minOf(m.widthPixels, m.heightPixels) * 160 / it }
+            }
+        })
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val db = Room.inMemoryDatabaseBuilder(applicationContext, AppDb::class.java).build()
+        repo = Repo(applicationContext, db, shelf, "images-tour")
+        vm = MainVm(application, repo)
+        setContent { TealspoonTheme { Root(vm) } }
+        ready?.complete(this)
+    }
+
+    /** Statt den Browser oder andere Apps zu öffnen, merkt sich der Rundgang nur, was sie bekommen hätten. */
+    var opened: String? = null
+    var shared: String? = null
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        when (intent.action) {
+            Intent.ACTION_VIEW -> opened = intent.dataString
+            Intent.ACTION_CHOOSER -> shared = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.getStringExtra(Intent.EXTRA_TEXT)
+            else -> super.startActivity(intent, options)
+        }
+    }
+
+    /** Antwortet anstelle von Kamera-App, Galerie und Dateiauswahl. Ohne Antwort öffnen sie sich wie sonst. */
+    var answer: ((Intent) -> Intent?)? = null
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        val reply = answer?.invoke(intent)
+        @Suppress("DEPRECATION")
+        if (reply == null) super.startActivityForResult(intent, requestCode, options)
+        else window.decorView.post { activityResultRegistry.dispatchResult(requestCode, RESULT_OK, reply) }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        vm.viewModelScope.cancel()
+        File(filesDir, "images-tour").deleteRecursively()
+        ready = null
+    }
+
+    companion object {
+        var ready: CompletableDeferred<TourActivity>? = null
+        var look: Look? = null
+    }
+}
+
+class RobotError(text: String) : Exception(text)
+
+/** Findet Texte und Knöpfe wie ein Vorleseprogramm und tippt sie an. */
+class Robot(private val activity: TourActivity) {
+    private fun owner(c: Context?): Activity? = when (c) { is Activity -> c; is ContextWrapper -> owner(c.baseContext); else -> null }
+
+    private fun roots(v: View): List<ViewRootForTest> =
+        (if (v is ViewRootForTest && owner(v.context) === activity) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } } ?: emptyList())
+
+    /** Vor Android 10 gibt es dafür keinen offiziellen Weg. */
+    @Suppress("UNCHECKED_CAST", "PrivateApi", "DiscouragedPrivateApi")
+    private fun windows(): List<View> = if (Build.VERSION.SDK_INT >= 29) WindowInspector.getGlobalWindowViews() else {
+        val type = Class.forName("android.view.WindowManagerGlobal")
+        (type.getDeclaredField("mViews").apply { isAccessible = true }.get(type.getMethod("getInstance").invoke(null)) as List<View>).toList()
+    }
+
+    /** Zuletzt geöffnete Fenster zuerst, damit ein offenes Blatt vor der Seite dahinter kommt. */
+    private fun nodes(merged: Boolean = true): List<SemanticsNode> =
+        windows().asReversed().flatMap { roots(it) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = merged) }
+
+    private fun texts(n: SemanticsNode): List<String> =
+        n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text)
+
+    private suspend fun find(what: String, ms: Long, scroll: Boolean = true, test: (SemanticsNode) -> Boolean): SemanticsNode {
+        val start = System.currentTimeMillis()
+        while (true) {
+            nodes().firstOrNull(test)?.let { return it }
+            val waited = System.currentTimeMillis() - start
+            if (waited > ms) {
+                val seen = nodes().flatMap { texts(it) }.distinct().take(12).joinToString(" / ") { it.take(24) }
+                throw RobotError("„$what“ fehlt. Zu sehen: $seen")
+            }
+            // Lange Listen zeigen nur, was gerade im Bild ist. Dann hilft Weiterblättern.
+            if (scroll && waited > 1_500 && scrollLists()) delay(250) else delay(60)
+        }
+    }
+
+    private fun scrollLists(): Boolean {
+        val list = nodes().firstOrNull { it.config.contains(SemanticsActions.ScrollToIndex) && it.config.contains(SemanticsProperties.VerticalScrollAxisRange) } ?: return false
+        val range = list.config[SemanticsProperties.VerticalScrollAxisRange]
+        if (range.value() < range.maxValue()) list.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, list.size.height * .6f)
+        else list.config[SemanticsActions.ScrollToIndex].action?.invoke(0)
+        return true
+    }
+
+    private fun matches(n: SemanticsNode, label: String, part: Boolean) = texts(n).any { if (part) label in it else it == label }
+
+    /** Im Bild, oder durch Scrollen erreichbar? Was abgeschnitten ist, kann ein Mensch nicht antippen. */
+    private fun reachable(n: SemanticsNode): Boolean {
+        val seen = n.boundsInWindow
+        if (seen.width >= n.size.width * .5f && seen.height >= n.size.height * .5f) return true
+        return generateSequence(n.parent) { it.parent }.any { p ->
+            listOfNotNull(p.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange), p.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)).any { it.maxValue() > 0f }
+        }
+    }
+
+    suspend fun tap(label: String, part: Boolean = false) {
+        fun test(n: SemanticsNode) = n.config.contains(SemanticsActions.OnClick) && matches(n, label, part)
+        var n = find(label, 8_000, test = ::test)
+        val end = System.currentTimeMillis() + 2_500
+        while (!reachable(n)) {
+            if (System.currentTimeMillis() > end) throw RobotError("„$label“ liegt außerhalb des Bildschirms")
+            delay(80)
+            n = find(label, 1_000, false, ::test)
+        }
+        if (n.config.contains(SemanticsProperties.Disabled)) throw RobotError("„$label“ ist gesperrt")
+        n.config[SemanticsActions.OnClick].action?.invoke()
+        delay(350)
+    }
+
+    /** Der Knopf ist da und lässt sich erreichen, wird aber nicht gedrückt. */
+    suspend fun reach(label: String) {
+        find(label, 4_000) { matches(it, label, false) && it.config.contains(SemanticsActions.OnClick) }
+        until("„$label“ liegt außerhalb des Bildschirms", 3_000) { nodes().any { matches(it, label, false) && it.config.contains(SemanticsActions.OnClick) && reachable(it) } }
+    }
+
+    suspend fun see(label: String, ms: Long = 8_000) { find(label, ms) { matches(it, label, true) } }
+
+    /** Etwas darf nicht (mehr) zu sehen sein. */
+    suspend fun gone(label: String, part: Boolean = true) = until("„$label“ ist noch zu sehen", 3_000) { nodes().none { matches(it, label, part) } }
+
+    suspend fun locked(label: String) = until("„$label“ ist nicht gesperrt", 3_000) { nodes().any { matches(it, label, false) && it.config.contains(SemanticsProperties.Disabled) } }
+
+    suspend fun write(label: String, text: String) {
+        val n = find(label, 8_000) { it.config.contains(SemanticsActions.SetText) && matches(it, label, true) }
+        n.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
+        delay(150)
+    }
+
+    private fun focused(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Focused) == true && n.config.contains(SemanticsActions.InsertTextAtCursor)
+
+    /** Wartet, bis der Cursor in diesem Feld steht. */
+    suspend fun cursor(label: String) {
+        try {
+            find(label, 4_000, false) { focused(it) && matches(it, label, true) }
+        } catch (_: RobotError) {
+            throw RobotError("Cursor nicht in „$label“, sondern in „${nodes().firstOrNull(::focused)?.let { texts(it).joinToString(" ") } ?: "keinem Feld"}“")
+        }
+        delay(80)
+    }
+
+    /** Tippt Zeichen für Zeichen dort, wo der Cursor gerade steht. So zeigt sich, ob er von selbst weiterspringt. */
+    suspend fun keys(text: String) = text.forEach { c ->
+        find("Eingabefeld mit Cursor", 4_000, false, ::focused).config[SemanticsActions.InsertTextAtCursor].action?.invoke(AnnotatedString("$c"))
+        delay(90)
+    }
+
+    /** Die Eingabetaste der Tastatur. */
+    suspend fun enter() {
+        find("Eingabefeld mit Cursor", 4_000, false, ::focused).config[SemanticsActions.OnImeAction].action?.invoke()
+        delay(250)
+    }
+
+    suspend fun back() {
+        activity.onBackPressedDispatcher.onBackPressed()
+        delay(350)
+    }
+
+    suspend fun until(what: String, ms: Long = 6_000, test: suspend () -> Boolean) {
+        val end = System.currentTimeMillis() + ms
+        while (!test()) {
+            if (System.currentTimeMillis() > end) throw RobotError(what)
+            delay(60)
+        }
+    }
+
+    /** Texte, die abgeschnitten sind oder mitten im Wort umbrechen. */
+    fun cramped(): List<String> = nodes(merged = false).mapNotNull { n ->
+        val found = mutableListOf<TextLayoutResult>()
+        n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(found)
+        val l = found.firstOrNull() ?: return@mapNotNull null
+        val text = l.layoutInput.text.text
+        fun solid(i: Int) = text[i].isLetterOrDigit()
+        val broken = (0 until l.lineCount - 1).any { val e = l.getLineEnd(it); e in 1 until text.length && solid(e - 1) && solid(e) }
+        when {
+            broken -> "bricht um: ${text.take(40)}"
+            l.hasVisualOverflow -> "abgeschnitten: ${text.take(40)}"
+            else -> null
+        }
+    }.distinct()
+}

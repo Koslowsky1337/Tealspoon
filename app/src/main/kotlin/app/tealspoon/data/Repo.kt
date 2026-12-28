@@ -3,6 +3,8 @@ package app.tealspoon.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.room.withTransaction
 import app.tealspoon.core.Aisle
@@ -90,7 +92,18 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
         val bmp = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return@withContext
-        setImage(productId, bmp)
+        // Handys speichern Hochkant-Fotos liegend und merken sich die Drehung nur als Vermerk.
+        val turn = runCatching {
+            context.contentResolver.openInputStream(uri)?.use {
+                when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            }
+        }.getOrNull() ?: 0f
+        setImage(productId, if (turn == 0f) bmp else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(turn) }, true))
     }
 
     // ---------- Produkte ----------

@@ -96,7 +96,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +107,8 @@ jobs:
           - { id: vorrat, name: Scannen und Vorrat, features: scannen ohne_barcode pruefung }
           - { id: alltag, name: "Tagebuch, Rezepte, Sport", features: tagebuch rezepte sport sport_nein_spaeter }
           - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen }
-          - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung }
+          - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung, bilder: "1" }
+          - { id: alt, name: Android 8, features: testbereich bedarf rezept_neu, api: 26 }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -122,15 +123,17 @@ jobs:
       - name: Prüfen
         if: ${{ !contains(github.event.head_commit.message, '[nur ') || contains(github.event.head_commit.message, format('[nur {0}]', matrix.id)) }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          UI_BILDER: ${{ matrix.bilder }}
         with:
-          api-level: 34
+          api-level: ${{ matrix.api || 34 }}
           arch: x86_64
           target: default
           profile: pixel_6
           disk-size: 3G
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ matrix.api && 'emulated' || 'virtualscene' }}
           script: python3 tools/ui_check.py app-debug.apk screens ${{ matrix.features }}
       - name: Screenshots ablegen
         if: always()

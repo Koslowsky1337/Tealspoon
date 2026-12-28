@@ -242,7 +242,7 @@ fun LicensesScreen(back: () -> Unit) {
     open?.let { p ->
         val text = remember(p) { context.assets.open(p.file!!).bufferedReader().use { it.readText() } }
         Sheet({ open = null }) {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Heading(p.license, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
                 Txt(p.name, T.body, C.Body)
                 Txt(text, T.small, C.Soft)

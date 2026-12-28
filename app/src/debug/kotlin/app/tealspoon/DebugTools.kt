@@ -1,10 +1,12 @@
 package app.tealspoon
 
+import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,6 +15,8 @@ import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +39,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -140,8 +145,9 @@ object DebugTools {
     }
 
     val MANUAL = listOf(
-        "Barcode mit der Kamera" to "Eine Packung scannen, Name, Bild und Werte vergleichen.",
-        "Eigenes Foto" to "Produkt öffnen, Kamerasymbol, aufnehmen oder aus der Galerie wählen.",
+        "Packungen mit der Kamera" to "Rezepte, Plus, „Nacheinander scannen“: drei Packungen hintereinander. Springt die Kamera schnell genug weiter?",
+        "Eigenes Foto" to "Produkt öffnen, Bildsymbol, aufnehmen oder aus der Galerie wählen.",
+        "Angebote im Browser" to "Produkt öffnen, Angebote, Begriff antippen. Zurück führt wieder in die Auswahl.",
         "Erinnerung antippen" to "Unten auslösen und die App verlassen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
         "Einkaufsliste im Chat" to "Woche, Einkaufsliste, Liste teilen. An Notizen oder einen Chat schicken.",
         "Backup in deiner Cloud" to "Oben speichern und von dort wieder einspielen.",
@@ -152,7 +158,7 @@ object DebugTools {
     suspend fun selfTest(context: Context, onStart: (String) -> Unit, onDone: (Check) -> Unit) {
         suspend fun check(name: String, block: suspend () -> String) {
             withContext(Dispatchers.Main) { onStart(name) }
-            val r = withContext(Dispatchers.Default) { runCatching { block() }.getOrElse { it.toString().take(160) } }
+            val r = withContext(Dispatchers.Default) { runCatching { block() }.getOrElse { (if (it is RobotError) it.message.orEmpty() else it.toString()).take(300) } }
             val c = Check(name, r == "ok" || r.startsWith("ok "), r.removePrefix("ok").trim())
             log("Selbsttest: ${if (c.ok) "OK" else "FEHLER"} ${c.name} ${c.detail}")
             withContext(Dispatchers.Main) { onDone(c) }
@@ -164,7 +170,7 @@ object DebugTools {
             ok(near(Science.bmi(82.0, 178.0), 25.9) && near(Science.restingMifflin(Sex.MALE, 82.0, 178.0, 34), 1767.5) && near(Science.restingCunningham(82.0, 20.0), 1787.0), "Ergebnis weicht ab")
         }
         check("Lebensmittelliste und Suche") { val list = Bls(context); ok(list.search("tomaten").firstOrNull()?.name == "Tomate" && list.search("reis gekocht").firstOrNull()?.states == listOf("roh", "gekocht") && list.search("kartoffelsalat").isEmpty(), "falscher Treffer") }
-        val api = OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)")
+        val api = OpenFoodFacts(AGENT)
         var product: OffProduct? = null
         check("Produktabfrage im Internet") {
             val r = api.product("4000540000108")
@@ -285,7 +291,7 @@ fun DebugSection(vm: MainVm) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Testbereich")
-        Txt("Nur in der Test-App. Der Selbsttest bedient die App für etwa eine Minute selbst, mit Beispieldaten in einem eigenen Fenster. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
+        Txt("Nur in der Test-App. Der Selbsttest bedient die App etwa drei Minuten lang selbst, mit Beispieldaten in einem eigenen Fenster. Zum Schluss stellt er kleine Bildschirme und große Schrift nach. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
 
         val passed = checks.count { it.ok }
         // Nach dem Rundgang rollt das Ergebnis samt Teilen-Knopf von selbst ins Bild.
@@ -296,7 +302,13 @@ fun DebugSection(vm: MainVm) {
             Txt(if (!finished) "Prüfe: $now" else "$passed von ${checks.size} Prüfungen. Das Protokoll ist bereit zum Teilen.", T.small, C.InkSoft)
         }
         val row: @Composable (Check) -> Unit = { c -> Hint(c.name + if (c.detail.isEmpty()) "" else ": ${c.detail}", warn = !c.ok, icon = if (c.ok) I.Check else I.Warn) }
-        val start = { SelfTest.start(context) }
+        // Fehlt die Erlaubnis für Kamera oder Hinweise, fragt Android jetzt danach. Ohne sie bleiben die Prüfungen dazu aus.
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { SelfTest.start(context) }
+        val start = {
+            val missing = (listOf(Manifest.permission.CAMERA) + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList())
+                .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+            if (missing.isEmpty()) SelfTest.start(context) else ask.launch(missing.toTypedArray())
+        }
         if (finished) {
             // Der Teilen-Knopf steht direkt unter dem Ergebnis. Fehler sind immer zu sehen, der Rest auf Wunsch.
             MainButton("Protokoll teilen", { share() }, Modifier.fillMaxWidth())

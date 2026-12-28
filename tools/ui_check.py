@@ -382,18 +382,29 @@ def testbereich():
     tap("Körper", last=True)
     tap("Einstellungen und Backup")
     reach("Selbsttest starten")
+    pictures = os.environ.get("UI_BILDER") == "1"
+    adb("shell", "setprop", "debug.tealspoon.bilder", "1" if pictures else "0")
     tap("Selbsttest starten")
     time.sleep(3)
     shot("1-laeuft")
     # Während des Rundgangs nicht mit uiautomator dazwischenfunken, das Ergebnis steht im Protokoll.
     lines = []
-    for _ in range(60):
-        time.sleep(4)
-        lines = re.findall(r"Selbsttest: (OK|FEHLER) (.*)", adb("logcat", "-d", "-s", "Tealspoon"))
+    pages = []
+    end = time.time() + 900
+    while time.time() < end:
+        time.sleep(.3 if pictures else 4)
+        log = adb("logcat", "-d", "-s", "Tealspoon")
+        for page in re.findall(r"SEITE (.*)", log):
+            if page not in pages:
+                pages.append(page)
+                shot(f"seite-{len(pages):03d}-" + re.sub(r"\W+", "_", page.strip()))
+        lines = re.findall(r"Selbsttest: (OK|FEHLER) (.*)", log)
         if any(n.startswith("Protokoll") for _, n in lines):
             break
     for state, n in lines:
         print("SELBSTTEST", state, n.strip(), flush=True)
+    for problem in re.findall(r"ENG (.*)", adb("logcat", "-d", "-s", "Tealspoon")):
+        print("ENG", problem.strip(), flush=True)
     ok = find("Protokoll ist bereit", exact=False)
     shot("2-ergebnis")
     if not ok:

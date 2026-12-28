@@ -1,46 +1,29 @@
 package app.tealspoon
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.view.inspector.WindowInspector
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.annotation.RequiresApi
-import androidx.compose.ui.platform.ViewRootForTest
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.AnnotatedString
-import androidx.room.Room
+import androidx.core.app.NotificationManagerCompat
 import app.tealspoon.core.Achievements
+import app.tealspoon.core.Goal
 import app.tealspoon.core.Offers
+import app.tealspoon.core.Pal
+import app.tealspoon.core.RecipeMath
 import app.tealspoon.core.Science
-import app.tealspoon.data.AppDb
+import app.tealspoon.core.Sex
 import app.tealspoon.data.Open
-import app.tealspoon.data.OpenFoodFacts
-import app.tealspoon.data.Repo
+import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
-import app.tealspoon.ui.TealspoonTheme
 import app.tealspoon.ui.WEEKDAYS
 import app.tealspoon.ui.fmt
 import java.io.File
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
@@ -49,158 +32,48 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-/** Die echte App-Oberfläche mit einer Datenbank im Arbeitsspeicher. Der Selbsttest bedient sie, die eigenen Daten bleiben unberührt. */
-class TourActivity : ComponentActivity() {
-    lateinit var repo: Repo
-    lateinit var vm: MainVm
-
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase)
-        applyOverrideConfiguration(Configuration().apply { setLocale(Locale.GERMANY) })
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-        super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val db = Room.inMemoryDatabaseBuilder(applicationContext, AppDb::class.java).build()
-        repo = Repo(applicationContext, db, OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"), "images-tour")
-        vm = MainVm(application, repo)
-        setContent { TealspoonTheme { Root(vm) } }
-        ready?.complete(this)
-    }
-
-    /** Statt den Browser zu öffnen, merkt sich der Rundgang nur die Adresse. */
-    var opened: String? = null
-
-    override fun startActivity(intent: Intent, options: Bundle?) {
-        if (intent.action == Intent.ACTION_VIEW) opened = intent.dataString else super.startActivity(intent, options)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        File(filesDir, "images-tour").deleteRecursively()
-        ready = null
-    }
-
-    companion object {
-        var ready: CompletableDeferred<TourActivity>? = null
-    }
-}
-
-class RobotError(text: String) : Exception(text)
-
-/** Findet Texte und Knöpfe wie ein Vorleseprogramm und tippt sie an. */
-@RequiresApi(29)
-class Robot(private val activity: TourActivity) {
-    private fun owner(c: Context?): Activity? = when (c) { is Activity -> c; is ContextWrapper -> owner(c.baseContext); else -> null }
-
-    private fun roots(v: View): List<ViewRootForTest> =
-        (if (v is ViewRootForTest && owner(v.context) === activity) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } } ?: emptyList())
-
-    /** Zuletzt geöffnete Fenster zuerst, damit ein offenes Blatt vor der Seite dahinter kommt. */
-    private fun nodes(): List<SemanticsNode> = WindowInspector.getGlobalWindowViews().asReversed().flatMap { roots(it) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
-
-    private fun texts(n: SemanticsNode): List<String> =
-        n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text)
-
-    private suspend fun find(what: String, ms: Long, test: (SemanticsNode) -> Boolean): SemanticsNode {
-        val end = System.currentTimeMillis() + ms
-        while (true) {
-            nodes().firstOrNull(test)?.let { return it }
-            if (System.currentTimeMillis() > end) {
-                val seen = nodes().flatMap { texts(it) }.distinct().take(12).joinToString(" / ") { it.take(24) }
-                throw RobotError("„$what“ fehlt. Zu sehen: $seen")
-            }
-            delay(60)
-        }
-    }
-
-    private fun matches(n: SemanticsNode, label: String, part: Boolean) = texts(n).any { if (part) label in it else it == label }
-
-    suspend fun tap(label: String, part: Boolean = false) {
-        val n = find(label, 6_000) { it.config.contains(SemanticsActions.OnClick) && matches(it, label, part) }
-        if (n.config.contains(SemanticsProperties.Disabled)) throw RobotError("„$label“ ist gesperrt")
-        n.config[SemanticsActions.OnClick].action?.invoke()
-        delay(350)
-    }
-
-    suspend fun see(label: String, ms: Long = 6_000) { find(label, ms) { matches(it, label, true) } }
-
-    suspend fun write(label: String, text: String) {
-        val n = find(label, 6_000) { it.config.contains(SemanticsActions.SetText) && matches(it, label, true) }
-        n.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
-        delay(150)
-    }
-
-    private fun focused(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Focused) == true && n.config.contains(SemanticsActions.InsertTextAtCursor)
-
-    /** Wartet, bis der Cursor in diesem Feld steht. */
-    suspend fun cursor(label: String) {
-        try {
-            find(label, 3_000) { focused(it) && matches(it, label, true) }
-        } catch (_: RobotError) {
-            throw RobotError("Cursor nicht in „$label“, sondern in „${nodes().firstOrNull(::focused)?.let { texts(it).joinToString(" ") } ?: "keinem Feld"}“")
-        }
-        delay(80)
-    }
-
-    /** Tippt Zeichen für Zeichen dort, wo der Cursor gerade steht. So zeigt sich, ob er von selbst weiterspringt. */
-    suspend fun keys(text: String) = text.forEach { c ->
-        find("Eingabefeld mit Cursor", 3_000, ::focused).config[SemanticsActions.InsertTextAtCursor].action?.invoke(AnnotatedString("$c"))
-        delay(90)
-    }
-
-    /** Die Eingabetaste der Tastatur. */
-    suspend fun enter() {
-        find("Eingabefeld mit Cursor", 3_000, ::focused).config[SemanticsActions.OnImeAction].action?.invoke()
-        delay(250)
-    }
-
-    suspend fun back() {
-        activity.onBackPressedDispatcher.onBackPressed()
-        delay(350)
-    }
-
-    suspend fun until(what: String, ms: Long = 6_000, test: suspend () -> Boolean) {
-        val end = System.currentTimeMillis() + ms
-        while (!test()) {
-            if (System.currentTimeMillis() > end) throw RobotError(what)
-            delay(60)
-        }
-    }
-}
-
 /** Der Rundgang: bedient jeden Bereich einmal und vergleicht mit dem, was danach in der Datenbank steht. */
 object Tour {
     suspend fun run(context: Context, check: suspend (String, suspend () -> String) -> Unit) {
-        if (Build.VERSION.SDK_INT < 29) return check("App bedienen") { "ok übersprungen, braucht Android 10" }
+        open(context, null, check) { a -> steps(a, Robot(a), check) }
+        LOOKS.forEach { look -> open(context, look, check) { a -> check(look.name) { Looks.walk(a, Robot(a)) } } }
+    }
+
+    /** Nachgestellte Bildschirme: ein kleines Handy, und die größte Schrift, die Android anbietet. */
+    private val LOOKS = listOf(Look("Kleiner Bildschirm", 320, 1.3f), Look("Sehr große Schrift", 360, 2f))
+
+    private suspend fun open(context: Context, look: Look?, check: suspend (String, suspend () -> String) -> Unit, block: suspend (TourActivity) -> Unit) {
         val ready = CompletableDeferred<TourActivity>()
         TourActivity.ready = ready
+        TourActivity.look = look
         withContext(Dispatchers.Main) { context.startActivity(Intent(context, TourActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        val a = runCatching { withTimeout(15_000) { ready.await() } }.getOrNull() ?: return check("App bedienen") { "Testfenster öffnet sich nicht" }
+        val a = runCatching { withTimeout(15_000) { ready.await() } }.getOrNull() ?: return check(look?.name ?: "App bedienen") { "Testfenster öffnet sich nicht" }
         try {
-            steps(a, Robot(a), check)
+            block(a)
         } finally {
             withContext(Dispatchers.Main) { a.finish() }
-            delay(500)
+            repeat(50) { if (!a.isDestroyed) delay(100) }
         }
     }
 
-    @RequiresApi(29)
     private suspend fun steps(a: TourActivity, r: Robot, check: suspend (String, suspend () -> String) -> Unit) {
         val vm = a.vm
         val dao = a.repo.dao
         val t = today()
+        val camera = a.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val notes = NotificationManagerCompat.from(a).areNotificationsEnabled()
+        var skipped = ""
 
         /** Ein Schritt läuft im Hauptfaden wie echte Eingaben. Danach geht es immer von der Startseite weiter. */
         suspend fun step(name: String, block: suspend () -> Unit) = check("App: $name") {
             withContext(Dispatchers.Main) {
                 val start = System.currentTimeMillis()
+                skipped = ""
                 try {
-                    withTimeout(60_000) { block() }
-                    "ok ${(System.currentTimeMillis() - start) / 100 / 10.0} s"
+                    withTimeout(90_000) { block() }
+                    "ok ${(System.currentTimeMillis() - start) / 100 / 10.0} s$skipped"
                 } finally {
+                    a.shelf.offline = false; a.shelf.busy = false; a.answer = null
                     repeat(6) { if (vm.setup.value || r.runCatching { see("Nächster Tag", 200) }.isSuccess) return@repeat; r.back() }
                     vm.showToday()
                     delay(200)
@@ -210,7 +83,7 @@ object Tour {
 
         step("Einrichtung") {
             r.see("Willkommen bei Tealspoon")
-            r.tap("Einrichten"); r.tap("Männlich")
+            r.tap("Einrichten"); r.tap("Weiblich"); r.cursor("Tag"); r.tap("Zurück"); r.tap("Männlich")
             r.cursor("Tag"); r.keys("1451990"); r.see("05"); r.enter()
             r.cursor("Größe"); r.keys("178"); r.enter(); r.cursor("Gewicht"); r.keys("82"); r.enter()
             r.tap("Sitzen, stehen und gehen"); r.tap("Weiß ich nicht"); r.tap("Langsam abnehmen")
@@ -221,6 +94,10 @@ object Tour {
             r.tap("Los geht's"); r.see("kcal übrig")
         }
         if (vm.setup.value) withContext(Dispatchers.Main) { vm.finishSetup(); delay(500) }
+        step("Alles noch leer") {
+            r.see("${fmt(0.0)} gegessen"); r.tap("Produkte"); r.see("Noch nichts im Vorrat"); r.tap("Rezepte"); r.see("Noch kein Rezept"); r.tap("Heute")
+            r.tap("Woche"); r.see("Noch keine Einträge in diesem Zeitraum"); r.see("Daraus macht die App eine Einkaufsliste"); r.tap("Monat"); r.see("0 von"); r.tap("Erfolge"); r.see("von ${Achievements.all.size}")
+        }
         withContext(Dispatchers.Default) { Demo.fill(a.repo) }
         delay(800)
 
@@ -242,6 +119,67 @@ object Tour {
             r.until("Produkt fehlt") { dao.allProducts().any { it.name == "Testkuchen" && it.nutrition.kcal == 350.0 } }
             r.tap("Produkt löschen"); r.tap("Löschen")
             r.until("Produkt nicht gelöscht") { dao.allProducts().none { it.name == "Testkuchen" } }
+        }
+        /** Tippt einen Barcode auf der Scanseite ein. Die Kamera liefert dieselbe Zahl. */
+        suspend fun scan(code: String) { r.tap("Produkt scannen"); r.write("Barcode", code); r.tap("Suchen") }
+        suspend fun stored(code: String) = dao.productByBarcode(code)
+        a.shelf.stock[Shelf.MILK] = Shelf.item(Shelf.MILK, "Testmilch", "1 l", 47.0, 3.4, "ml", 200.0)
+        a.shelf.stock[Shelf.COOKIES] = Shelf.item(Shelf.COOKIES, "Testkekse", "200 g", 480.0, null)
+        a.shelf.stock[Shelf.COOKIES_2] = Shelf.item(Shelf.COOKIES_2, "Haferkekse", "6 x 25 g", 440.0, null)
+        a.shelf.stock[Shelf.JAM] = Shelf.item(Shelf.JAM, "Testmarmelade", "340 g", 240.0, .4)
+        val noCamera = ", übersprungen: Kamera ist nicht erlaubt"
+
+        step("Produkt scannen") {
+            if (!camera) { skipped = noCamera; return@step }
+            r.tap("Produkt scannen"); r.write("Barcode", "2000000000113"); r.see("Zahl stimmt nicht"); r.locked("Suchen")
+            r.write("Barcode", Shelf.MILK); r.tap("Suchen"); r.see("Nährwerte"); r.see("Testmilch")
+            stored(Shelf.MILK).let { if (it?.unit != "ml" || it.servingSize != 200.0 || it.packaging != "1 l") throw RobotError("falsch gespeichert: $it") }
+            r.back(); scan(Shelf.MILK); r.see("Nährwerte")
+            if (dao.allProducts().count { it.barcode == Shelf.MILK } != 1) throw RobotError("doppelt gespeichert")
+            r.tap("Eintragen"); r.see("1 Portion, 200 ml"); r.tap("Morgen"); r.tap("Einplanen")
+            r.until("nicht für morgen eingeplant") { dao.allDiary().any { it.day == t + 1 && it.name == "Testmilch" && it.planned && it.amount == 200.0 && abs(it.kcal - 94) < .1 } }
+            r.see("Morgen"); r.tap("Testmilch"); r.tap("Eintrag löschen")
+        }
+        step("Jetzt alle prüfen") {
+            if (!camera) { skipped = noCamera; return@step }
+            r.tap("Einstellungen")
+            a.shelf.offline = true; r.tap("Jetzt alle prüfen"); r.see("war nicht erreichbar"); a.shelf.offline = false
+            r.tap("Jetzt alle prüfen"); r.see("nichts hat sich geändert")
+            a.shelf.stock[Shelf.MILK] = Shelf.item(Shelf.MILK, "Testmilch", "1 l", 60.0, 3.4, "ml", 200.0)
+            r.tap("Jetzt alle prüfen"); r.see("Ein Produkt hat neue Werte")
+            r.back(); vm.open.value = Open.REVIEW; r.see("Prüfen 2"); r.tap("Testmilch"); r.see("Wenn du die neuen Werte nimmst"); r.tap("Bisherige Werte behalten")
+            r.until("alte Werte nicht behalten") { stored(Shelf.MILK)?.let { it.pending == null && it.nutrition.kcal == 47.0 } == true }
+            vm.productFilter.value = 0
+        }
+        step("Unbekannt, unvollständig, ohne Internet") {
+            if (!camera) { skipped = noCamera; return@step }
+            scan(Shelf.UNKNOWN); r.see("Noch nicht in der Datenbank"); r.tap("Werte eintragen"); r.see("Der Barcode ${Shelf.UNKNOWN}")
+            r.write("Name", "Brot vom Markt"); r.write("Brennwert", "250"); r.write("Eiweiß", "8,5"); r.tap("Speichern"); r.see("Selbst angelegt")
+            r.back(); scan(Shelf.UNKNOWN); r.see("Brot vom Markt"); r.back()
+            scan(Shelf.COOKIES); r.see("fehlen Angaben"); r.locked("Speichern"); r.write("Eiweiß", "6"); r.tap("Speichern"); r.see("Testkekse")
+            r.until("ergänztes Produkt falsch") { stored(Shelf.COOKIES)?.let { it.source == Source.OFF && it.nutrition.kcal == 480.0 && it.nutrition.protein == 6.0 && it.packaging == "200 g" } == true }
+            r.back(); a.shelf.offline = true; scan(Shelf.JAM); r.see("Keine Verbindung"); r.tap("Noch einmal versuchen"); r.see("Keine Verbindung")
+            a.shelf.offline = false; a.shelf.busy = true; r.tap("Noch einmal versuchen"); r.see("gerade überlastet")
+            a.shelf.busy = false; r.tap("Noch einmal versuchen"); r.see("Testmarmelade"); r.see("Nährwerte")
+            r.back(); a.shelf.offline = true; scan(Shelf.MILK); r.see("Nährwerte")  // Bekanntes geht auch offline.
+        }
+        step("Eigenes Foto") {
+            val file = File(a.cacheDir, "hochkant.jpg")
+            withContext(Dispatchers.IO) {
+                file.outputStream().use { Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                ExifInterface(file.path).apply { setAttribute(ExifInterface.TAG_ORIENTATION, "6"); saveAttributes() }
+            }
+            suspend fun size(): Pair<Int, Int>? = dao.allProducts().first { it.name == "Passierte Tomaten" }.imageFile?.let { n ->
+                BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(File(a.repo.imageDir, n).path, it) }.let { it.outWidth to it.outHeight }
+            }
+            r.tap("Produkte"); r.tap("Passierte Tomaten"); r.tap("Bild ändern")
+            a.answer = { Intent().setData(Uri.fromFile(file)) }
+            r.tap("Aus der Galerie wählen"); r.until("Foto aus der Galerie fehlt oder liegt quer") { size() == 450 to 600 }
+            if (camera) {
+                a.answer = { Intent().putExtra("data", Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888)) }
+                r.tap("Bild ändern"); r.tap("Foto aufnehmen"); r.until("Foto von der Kamera fehlt") { size() == 300 to 200 }
+            } else skipped = noCamera
+            r.see("Bild von Passierte Tomaten"); file.delete()
         }
         step("Rezept öffnen und eintragen") {
             r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.see("Zutaten"); r.tap("Eintragen"); r.tap("Heute eintragen")
@@ -267,6 +205,80 @@ object Tour {
             r.write("Schritte", "Linsen waschen\nAlles kochen"); r.tap("Speichern"); r.see("Alles kochen")
             r.until("Schritte fehlen") { dao.allRecipes().first { it.name == "Testrezept" }.stepList.size == 2 }
         }
+        step("Rezept scannen, alle Fälle") {
+            if (!camera) { skipped = noCamera; return@step }
+            suspend fun items() = dao.allRecipes().first { it.name == "Scanrezept" }.let { dao.itemsOf(it.id) }
+            suspend fun next(code: String) { r.write("Barcode", code); r.tap("Dazu") }
+            suspend fun amount(code: String) = stored(code)?.id.let { id -> items().firstOrNull { it.productId == id }?.amount }
+            r.tap("Rezepte"); r.tap("Neues Rezept"); r.write("Name", "Scanrezept"); r.tap("Anlegen"); r.see("Zutaten sammeln")
+            r.tap("Rote Linsen"); r.until("Zutat fehlt") { items().size == 1 }; r.tap("Rote Linsen"); r.until("Zutat nicht wieder entfernt") { items().isEmpty() }
+            r.tap("Rote Linsen"); r.tap("Nacheinander scannen", part = true)
+            next(Shelf.MILK); r.until("Milch fehlt") { amount(Shelf.MILK) == 0.0 }
+            next(Shelf.UNKNOWN_2); r.see("noch nicht in der Datenbank"); r.tap("Ergänzen"); r.see("Der Barcode ${Shelf.UNKNOWN_2}")
+            r.write("Name", "Eier vom Hof"); r.write("Brennwert", "137"); r.write("Eiweiß", "12"); r.write("Fett", "9,5"); r.tap("Speichern")
+            r.until("ergänztes Produkt nicht im Rezept") { amount(Shelf.UNKNOWN_2) == 0.0 }; r.see("Eier vom Hof")
+            next(Shelf.COOKIES_2); r.see("Angaben fehlen"); r.tap("Ergänzen"); r.see("fehlen Angaben"); r.write("Eiweiß", "7"); r.tap("Speichern")
+            r.until("unvollständiges Produkt nicht im Rezept") { amount(Shelf.COOKIES_2) == 0.0 }
+            dao.productByBarcode(Shelf.JAM)?.let { dao.delete(it) }
+            a.shelf.offline = true; next(Shelf.JAM); r.see("keine Verbindung"); a.shelf.offline = false; r.tap("Noch einmal")
+            r.until("Marmelade fehlt nach dem zweiten Versuch") { amount(Shelf.JAM) == 0.0 }
+            r.tap("Fertig, 4 Zutaten"); r.see("Wie viel kommt ins ganze Rezept?")
+            r.tap("Packung, 1.000 ml"); r.tap("Packung, 150 g"); r.until("Packung nicht übernommen") { amount(Shelf.MILK) == 1000.0 && amount(Shelf.COOKIES_2) == 150.0 }
+            r.tap("Testmarmelade entfernen"); r.until("Zutat nicht entfernt") { items().size == 4 && amount(Shelf.JAM) == null }
+            r.tap("Fertig, 2 Mengen fehlen noch"); r.see("Bei 2 Zutaten fehlt die Menge")
+            r.tap("Zutaten hinzufügen"); r.tap("Nacheinander scannen", part = true); next(Shelf.MILK); r.see("war schon im Rezept"); r.tap("Fertig, eine Zutat")
+            if (items().size != 4) throw RobotError("doppelte Zutat im Rezept")
+        }
+        step("Rezept ändern und löschen") {
+            val id = dao.allRecipes().first { it.name == "Testrezept" }.id
+            suspend fun recipe() = dao.allRecipes().firstOrNull { it.id == id }
+            val start = recipe()!!
+            val lentils = dao.allProducts().first { it.name == "Rote Linsen" }
+            r.tap("Rezepte"); r.tap("Testrezept"); r.tap("Umbenennen"); r.write("Name", "Linsentopf"); r.tap("Speichern"); r.until("Name nicht geändert") { recipe()?.name == "Linsentopf" }
+            r.tap("Eine Portion mehr"); r.until("Portionen nicht geändert") { recipe()?.portions == start.portions + 1 }; r.tap("Eine Portion weniger")
+            r.tap("Rote Linsen"); r.write("Menge", "300"); r.tap("Speichern"); r.until("Menge nicht geändert") { dao.itemsOf(id).any { it.productId == lentils.id && it.amount == 300.0 } }
+            r.tap("Gewicht nach dem Kochen"); r.write("Gewicht", "800"); r.tap("Speichern"); r.until("Gewicht nicht gespeichert") { recipe()?.cookedWeight == 800.0 }
+            r.tap("100 g fertig"); r.see(fmt(lentils.nutrition.kcal * 3 / 8)); r.tap("Gesamt"); r.see(fmt(lentils.nutrition.kcal * 3))
+            r.tap("Eintragen"); r.tap("Gramm"); r.write("Menge", "200"); r.tap("Heute eintragen")
+            r.until("Gramm falsch gerechnet") { dao.allDiary().any { it.name == "Linsentopf" && it.unit == "g" && abs(it.kcal - lentils.nutrition.kcal * 3 / 4) < .1 } }
+            r.tap("Rezepte"); r.tap("Linsentopf"); r.tap("Bearbeiten"); r.write("Schritte", ""); r.tap("Speichern"); r.until("Schritte nicht gelöscht") { recipe()?.stepList?.isEmpty() == true }
+            r.tap("Kartoffeln, gekocht"); r.tap("Aus dem Rezept entfernen"); r.until("Zutat nicht entfernt") { dao.itemsOf(id).none { i -> dao.product(i.productId)?.name == "Kartoffeln, gekocht" } }
+            r.tap("Rezept löschen"); r.tap("Löschen"); r.until("Rezept nicht gelöscht") { recipe() == null && dao.itemsOf(id).isEmpty() }
+            if (dao.allDiary().none { it.name == "Linsentopf" }) throw RobotError("Tagebucheintrag mit gelöscht")
+        }
+        step("Produkt ändern und löschen") {
+            suspend fun product(name: String) = dao.allProducts().firstOrNull { it.name == name }
+            r.tap("Produkte"); r.write("Name oder Marke", "proteinr"); r.gone("Rote Linsen"); r.tap("Proteinriegel Haselnuss"); r.tap("Werte bearbeiten")
+            r.write("Brennwert", "950"); r.see("905 kcal pro 100 g"); r.locked("Speichern"); r.write("Brennwert", "1500"); r.locked("Speichern")
+            r.write("Brennwert", "650"); r.see("Hast du kJ statt kcal"); r.write("Brennwert", "356"); r.tap("Speichern"); r.see("Von dir angepasst")
+            r.until("Wert nicht geändert") { product("Proteinriegel Haselnuss")?.let { it.edited && it.nutrition.kcal == 356.0 } == true }
+            r.back(); r.write("proteinr", "gibt es nicht"); r.see("Nichts gefunden"); r.write("gibt es nicht", ""); r.tap("Ohne Barcode"); r.tap("Alle ", part = true)
+            // Steckt ein Produkt in einem Rezept, bleibt es dort erhalten und verschwindet nur aus der Liste.
+            val before = vm.recipes.value.first { it.recipe.name == "Linsen-Bolognese" }.let { RecipeMath.total(vm.portions(it)).kcal }
+            r.tap("Hartkäse gerieben"); r.tap("Produkt löschen"); r.tap("Löschen"); r.until("nicht ausgeblendet") { product("Hartkäse gerieben")?.archived == true }
+            r.gone("Hartkäse gerieben"); r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.see("Hartkäse gerieben")
+            if (abs(vm.recipes.value.first { it.recipe.name == "Linsen-Bolognese" }.let { RecipeMath.total(vm.portions(it)).kcal } - before) > .01) throw RobotError("Rezeptwerte haben sich geändert")
+            product("Hartkäse gerieben")?.let { dao.update(it.copy(archived = false)) }
+        }
+        step("Eintrag planen, abhaken, verschieben") {
+            suspend fun banana() = dao.allDiary().first { it.day == t && it.name == "Banane" }
+            r.tap("Banane"); r.tap("Nur geplant"); r.until("nicht geplant") { banana().planned }
+            r.tap("Banane als gegessen abhaken"); r.until("nicht abgehakt") { !banana().planned }
+            r.tap("Banane"); r.tap("Abendessen"); r.tap("Änderung speichern"); r.until("Mahlzeit nicht geändert") { banana().meal == 2 }
+        }
+        step("Datum wählen und blättern") {
+            r.tap("Vorheriger Tag"); r.see("Gestern"); r.tap("Vorheriger Tag"); r.back(); r.see("Heute")
+            val first = LocalDate.now().withDayOfMonth(1)
+            r.tap(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)))
+            r.tap(first.format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY)), part = true); r.tap("Übernehmen")
+            r.until("falscher Tag: ${vm.day.value}") { vm.day.value == first.toEpochDay() }
+        }
+        step("Sport auf später") {
+            // Ohne Erlaubnis würde hier das Fenster von Android dazwischenkommen.
+            if (notes) r.tap("Später") else { vm.answerSport(t, SportAnswer.LATER); skipped = ", ohne Benachrichtigung" }
+            r.see("Du wolltest es später eintragen"); r.gone("Später", part = false)
+            r.until("Antwort fehlt") { dao.sportDay(t)?.answer == SportAnswer.LATER }
+        }
         step("Sport eintragen") {
             r.tap("Ja"); r.tap("Joggen, eigenes Tempo"); r.tap("Sport speichern")
             val expected = Science.sportNetKcal(7.5, 82.0, 30)
@@ -277,6 +289,37 @@ object Tour {
             r.tap("Körper"); r.tap("Gewicht"); r.tap("Gewicht eintragen"); r.write("Gewicht heute", "81,5"); r.tap("Speichern")
             r.until("Messung fehlt") { dao.allWeights().any { it.day == t && it.kg == 81.5 } }
             r.see("81,5 kg")
+        }
+        step("Messung ändern, löschen, Zielgewicht") {
+            r.tap("Körper"); r.tap("Gewicht"); r.tap("81,5 kg"); r.write("Gewicht", "81,2"); r.tap("Speichern"); r.until("nicht geändert") { dao.allWeights().any { it.day == t && it.kg == 81.2 } }
+            r.tap("81,2 kg"); r.tap("Messung löschen"); r.until("nicht gelöscht") { dao.allWeights().none { it.day == t } }
+            r.tap("Zielgewicht"); r.write("Zielgewicht", "50"); r.see("Das wäre Untergewicht"); r.locked("Speichern"); r.write("Zielgewicht", "76"); r.tap("Speichern")
+            r.until("Zielgewicht fehlt") { dao.profileNow()?.targetKg == 76.0 }; r.see("76,0 kg")
+            r.tap("Zielgewicht"); r.tap("Kein Zielgewicht"); r.until("Zielgewicht noch da") { dao.profileNow()?.targetKg == null }
+            vm.saveWeight(t, 82.0)
+        }
+        step("Alle Körperangaben") {
+            val before = dao.profileNow()!!
+            suspend fun saved(what: String, test: (app.tealspoon.data.Profile) -> Boolean) = r.until("$what nicht gespeichert") { dao.profileNow()?.let(test) == true }
+            r.tap("Körper"); r.tap("Größe"); r.write("Größe", "300"); r.see("Möglich sind 120 bis 230 cm"); r.locked("Speichern"); r.write("Größe", "180,5"); r.tap("Speichern"); saved("Größe") { it.heightCm == 180.5 }
+            r.tap("Alltag ohne Sport"); r.tap(Pal.STANDING.title); saved("Alltag") { it.pal == Pal.STANDING }
+            r.tap("Eiweiß"); r.tap("1,6 g pro kg"); saved("Eiweiß") { it.proteinFactor == 1.6 }
+            r.tap("Körperfett (freiwillig)"); r.tap("Mit Maßband"); r.write("Hals", "38"); r.write("Bauch", "88"); r.see("% Körperfett"); r.tap("Speichern")
+            val fat = Science.bodyFatFromCircumference(Sex.MALE, 180.5, 38.0, 88.0, null)!!
+            saved("Körperfett") { abs((it.bodyFat ?: 0.0) - fat) < .01 }
+            r.tap("Körperfett (freiwillig)"); r.write("Körperfett", "18"); r.tap("Speichern"); saved("Körperfett") { it.bodyFat == 18.0 }
+            r.tap("Körperfett (freiwillig)"); r.tap("Angabe entfernen"); saved("Körperfett") { it.bodyFat == null }
+            r.tap("Weiblich"); saved("Geschlecht") { it.sex == Sex.FEMALE }
+            r.tap("Körperfett (freiwillig)"); r.tap("Mit Maßband"); r.see("Hüfte"); r.tap("Tabelle schließen")
+            r.tap(Goal.GAIN.title); saved("Ziel") { it.goal == Goal.GAIN }; r.tap("Sport zum Tagesziel zählen"); saved("Sport im Ziel") { it.addSport != before.addSport }
+            dao.upsert(before)
+        }
+        step("Unter 18 und Untergewicht") {
+            val before = dao.profileNow()!!
+            vm.saveProfile { it.copy(birthDay = LocalDate.now().minusYears(16).toEpochDay()) }
+            r.see("kcal gegessen"); r.gone("kcal übrig"); r.tap("Körper"); r.see("Unter 18 Jahren zeigt die App deshalb kein Tagesziel"); r.gone("Dein Ziel", part = false)
+            dao.upsert(before); vm.saveWeight(t, 50.0); r.see("Bei Untergewicht bietet die App kein Abnehmen an"); r.locked(Goal.LOSE.title)
+            vm.saveWeight(t, 82.0)
         }
         step("Taille und BMI") {
             r.tap("Körper"); r.tap("Taille (freiwillig)"); r.write("Taille", "86"); r.tap("Speichern"); r.see("0,48, im grünen Bereich")
@@ -320,6 +363,11 @@ object Tour {
         step("Einkaufsliste") {
             r.tap("Woche"); r.tap("Einkaufsliste"); r.see("Obst und Gemüse"); r.see("Banane"); r.tap("Banane"); r.see("Schon da")
         }
+        step("Einkaufsliste teilen") {
+            r.tap("Woche"); r.tap("Einkaufsliste"); r.tap("Nächste Woche"); r.tap("Alles Geplante"); r.see("Obst und Gemüse"); r.tap("Liste teilen")
+            r.until("Liste nicht geteilt") { a.shared?.let { "Einkaufsliste" in it && "Banane, 360 g" in it && "Rote Linsen" in it } == true }
+            r.tap("Banane"); r.see("Schon da"); r.tap("Liste teilen"); r.until("Vorhandenes steht noch auf der Liste") { a.shared?.let { "Banane" !in it && "Rote Linsen" in it } == true }
+        }
         step("Angebote suchen") {
             r.tap("Woche"); r.tap("Einkaufsliste"); r.tap("Angebote für Rote Linsen"); r.see("Feldgut Linsen"); r.tap("Linsen")
             if (a.opened != Offers.url("Linsen")) throw RobotError("falsche Seite: ${a.opened}")
@@ -328,18 +376,33 @@ object Tour {
             r.tap("Tabelle schließen"); delay(400); r.tap("Angebote für Rote Linsen"); r.see("dein Begriff")
         }
         step("Geänderte Nährwerte prüfen") {
-            r.tap("Produkte"); r.tap("Prüfen 1"); r.tap("Vollkornspaghetti", part = true); r.tap("Neue Werte übernehmen")
+            vm.open.value = Open.REVIEW; r.see("Prüfen 1"); r.gone("Rote Linsen"); r.tap("Vollkornspaghetti", part = true); r.tap("Neue Werte übernehmen")
             r.until("Werte nicht übernommen") { dao.allProducts().first { it.name == "Vollkornspaghetti" }.let { it.pending == null && it.nutrition.kcal == 354.0 } }
         }
         step("Nachfrage nach drei Wochen") {
             vm.saveProfile { it.copy(confirmedAt = t - 21) }
             r.see("Stimmen deine Angaben noch?"); r.tap("Stimmt noch")
             r.until("nicht bestätigt") { dao.profileNow()?.confirmedAt == t }
+            vm.saveProfile { it.copy(confirmedAt = t - 30) }
+            r.tap("Neues Gewicht"); r.write("Gewicht heute", "81,9"); r.tap("Speichern"); r.until("Gewicht nicht übernommen") { dao.profileNow()?.confirmedAt == t && dao.allWeights().any { it.day == t && it.kg == 81.9 } }
+            vm.saveProfile { it.copy(confirmedAt = t - 30) }
+            r.tap("Andere Angaben ändern"); r.see("Alltag ohne Sport"); r.until("nicht bestätigt") { dao.profileNow()?.confirmedAt == t }
         }
         step("Erinnerung öffnet die Sportfrage") {
             vm.open.value = Open.SPORT
             r.tap("Nein, heute nicht")
             r.until("Antwort fehlt") { dao.sportDay(t)?.answer == SportAnswer.NO }
+            vm.open.value = Open.SPORT_YES; r.see("Welche Sportart?"); r.tap("Tabelle schließen"); r.until("bleibt offen") { vm.open.value == null }
+        }
+        step("Eigene Sportart und Kalender") {
+            r.see("Kein Sport"); r.tap("Eintragen"); r.write("Sportart suchen", "gibt es nicht"); r.tap("Andere Sportart")
+            r.write("Sportart", "Kegeln"); r.tap("45 min"); r.locked("Sport speichern"); r.write("Verbrannte kcal", "210"); r.tap("Sport speichern")
+            suspend fun entry() = dao.allSportEntries().firstOrNull { it.day == t && it.name == "Kegeln" }
+            r.until("eigene Sportart fehlt") { entry()?.let { it.minutes == 45 && it.kcal == 210.0 && !it.estimated } == true }
+            r.tap("Kegeln"); r.write("Dauer", "90"); r.tap("Sport speichern"); r.until("Dauer nicht geändert") { entry()?.minutes == 90 }
+            r.tap("Körper"); r.tap("Sport"); r.see("Sporttag"); r.tap("Vorheriger Monat"); r.tap("Nächster Monat"); r.tap("${LocalDate.now().dayOfMonth}., Sport")
+            r.tap("Kegeln"); r.tap("Eintrag löschen"); r.until("Sport nicht gelöscht") { entry() == null }
+            r.tap("Nein"); r.until("Antwort fehlt") { dao.sportDay(t)?.answer == SportAnswer.NO }
         }
         step("Erfolge") {
             r.tap("Erfolge"); r.see("von ${Achievements.all.size}")
@@ -347,7 +410,9 @@ object Tour {
         }
         step("Einstellungen, Lizenzen, Quellen") {
             r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Koslowsky"); r.tap("MIT License"); r.see("Permission is hereby granted")
+            r.tap("Tabelle schließen"); r.tap("marktguru Deutschland GmbH"); r.until("Quelle öffnet sich nicht") { a.opened == "https://www.marktguru.de" }
             r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe mit deinen Werten")
+            r.back(); r.tap("4 Wochen"); r.until("Abstand nicht gespeichert") { dao.profileNow()?.checkWeeks == 4 }
         }
         step("Ein ganzes Jahr Einträge") {
             val some = dao.allDiary().filter { it.day == t - 1 }
@@ -358,18 +423,28 @@ object Tour {
             if (ms > 8_000) throw RobotError("zu langsam: $ms ms")
             r.until("Erfolge nicht nachgerechnet", 15_000) { dao.allUnlocked().any { it.id == "days365" } }
         }
-        step("Backup-Datei schreiben und lesen") {
+        step("Backup und Tabelle speichern, Backup einspielen") {
             val file = File(a.cacheDir, "selbsttest.zip")
-            val done = CompletableDeferred<Boolean>()
-            vm.writeBackup(Uri.fromFile(file)) { done.complete(it) }
-            if (!done.await()) throw RobotError("Schreiben fehlgeschlagen")
+            val table = File(a.cacheDir, "selbsttest.csv")
+            val wrong = File(a.cacheDir, "falsch.zip").apply { writeText("kein Backup") }
+            var title = ""
+            r.tap("Einstellungen")
+            a.answer = { title = it.getStringExtra(Intent.EXTRA_TITLE).orEmpty(); Intent().setData(Uri.fromFile(file)) }
+            r.tap("Backup speichern"); r.see("Backup gespeichert."); if (title != "Tealspoon-Backup-${LocalDate.now()}.zip") throw RobotError("Dateiname $title")
             val before = dao.allDiary()
+            a.answer = { Intent().setData(Uri.fromFile(table)) }
+            r.tap("Tagebuch als Tabelle (CSV)"); r.see("Tagebuch gespeichert."); if (table.readLines().size != before.size + 1) throw RobotError("Tabelle unvollständig")
+            a.answer = { Intent().setData(Uri.fromFile(wrong)) }
+            r.tap("Backup einspielen"); r.tap("Datei wählen"); r.see("Diese Datei ist kein Tealspoon-Backup"); if (dao.allDiary() != before) throw RobotError("falsche Datei hat Daten verändert")
             before.take(20).forEach { dao.delete(it) }
-            val read = CompletableDeferred<Boolean>()
-            vm.readBackup(Uri.fromFile(file)) { read.complete(it) }
-            if (!read.await()) throw RobotError("Lesen fehlgeschlagen")
-            if (dao.allDiary() != before) throw RobotError("Tagebuch weicht ab")
-            file.delete()
+            a.answer = { Intent().setData(Uri.fromFile(file)) }
+            r.tap("Backup einspielen"); r.tap("Datei wählen"); r.see("Backup eingespielt."); if (dao.allDiary() != before) throw RobotError("Tagebuch weicht ab")
+            // Neues Handy: das Backup schon bei der Einrichtung einspielen.
+            vm.setup.value = true; r.see("Willkommen bei Tealspoon")
+            a.answer = { Intent().setData(Uri.fromFile(wrong)) }; r.tap("Backup einspielen"); r.see("kein Tealspoon-Backup")
+            a.answer = { Intent().setData(Uri.fromFile(file)) }; r.tap("Backup einspielen"); r.until("Einrichtung noch offen") { !vm.setup.value }
+            listOf(file, table, wrong).forEach { it.delete() }
         }
+        step("Einrichtung überspringen") { vm.setup.value = true; r.tap("Überspringen"); r.see("kcal übrig") }
     }
 }

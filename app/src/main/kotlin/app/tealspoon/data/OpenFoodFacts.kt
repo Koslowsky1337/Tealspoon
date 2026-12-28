@@ -52,9 +52,9 @@ sealed interface OffResult {
  * Lesender Zugriff auf Open Food Facts. Regeln: eigener User-Agent, höchstens 15 Produktabfragen pro Minute.
  * Daten: Open Database License, Bilder: CC BY-SA. Beides wird in der App genannt.
  */
-class OpenFoodFacts(private val userAgent: String) {
+open class OpenFoodFacts(private val userAgent: String) {
 
-    suspend fun product(barcode: String): OffResult = withContext(Dispatchers.IO) {
+    open suspend fun product(barcode: String): OffResult = withContext(Dispatchers.IO) {
         try {
             val c = open("https://world.openfoodfacts.org/api/v3/product/$barcode?lc=de&cc=de&fields=$FIELDS")
             try {
@@ -73,7 +73,7 @@ class OpenFoodFacts(private val userAgent: String) {
     }
 
     /** Lädt ein Produktbild. Gibt null zurück, wenn es nicht klappt. */
-    suspend fun image(url: String): ByteArray? = withContext(Dispatchers.IO) {
+    open suspend fun image(url: String): ByteArray? = withContext(Dispatchers.IO) {
         if (!url.startsWith("https://images.openfoodfacts.")) return@withContext null
         try {
             val c = open(url)

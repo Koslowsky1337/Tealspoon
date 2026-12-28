@@ -28,7 +28,7 @@ object Demo {
     suspend fun sandbox(context: Context, test: suspend (Repo) -> String): String {
         val db = Room.inMemoryDatabaseBuilder(context, AppDb::class.java).build()
         try {
-            return test(Repo(context, db, OpenFoodFacts("Tealspoon/${BuildConfig.VERSION_NAME} (https://github.com/Koslowsky1337/Tealspoon)"), "images-test"))
+            return test(Repo(context, db, OpenFoodFacts(AGENT), "images-test"))
         } finally {
             db.close()
             File(context.filesDir, "images-test").deleteRecursively()

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -48,9 +49,9 @@ import java.time.LocalTime
 private const val DAY = 86_400_000L
 
 @Composable
-fun Sheet(onClose: () -> Unit, content: @Composable () -> Unit) {
+fun Sheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = C.Ground, shape = Corner) {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) { content() }
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), content = content)
     }
 }
 
@@ -68,7 +69,7 @@ fun AmountSheet(
     title: String, unit: String, start: Double, meal: Int?, quick: List<Pair<String, Double>>,
     totals: (Double) -> Totals, confirm: String, onClose: () -> Unit,
     modes: List<String>? = null, mode: Int = 0, onMode: (Int) -> Unit = {},
-    extra: Pair<String, () -> Unit>? = null, onDelete: (() -> Unit)? = null, day: Long? = null, onDay: (Long) -> Unit = {},
+    extra: Pair<String, () -> Unit>? = null, onDelete: (() -> Unit)? = null, deleteText: String = "Eintrag löschen", day: Long? = null, onDay: (Long) -> Unit = {},
     states: List<String> = emptyList(), state: Int = 0, onState: (Int) -> Unit = {},
     onConfirm: (Double, Int) -> Unit,
 ) {
@@ -77,7 +78,7 @@ fun AmountSheet(
     val amount = parseNumber(text) ?: 0.0
     val t = totals(amount)
     Sheet(onClose) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
             if (modes != null) Segments(modes, mode, onMode)
             if (states.isNotEmpty()) Chips { states.forEachIndexed { i, l -> Chip(l, state == i, { onState(i) }) } }
@@ -91,7 +92,7 @@ fun AmountSheet(
             }
             MainButton(confirm, { onConfirm(amount, m) }, Modifier.fillMaxWidth(), enabled = amount > 0)
             if (extra != null) LineButton(extra.first, extra.second, Modifier.fillMaxWidth())
-            if (onDelete != null) LineButton("Eintrag löschen", onDelete, Modifier.fillMaxWidth(), color = C.Warn)
+            if (onDelete != null) LineButton(deleteText, onDelete, Modifier.fillMaxWidth(), color = C.Warn)
         }
     }
 }
@@ -202,7 +203,7 @@ fun SportSheet(day: Long, kg: Double?, edit: SportEntry?, onClose: () -> Unit, o
             val min = minutes.toIntOrNull() ?: 0
             val estimate = if (s != null && kg != null) Science.sportNetKcal(s.met, kg, min) else null
             val typed = parseNumber(own)
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Heading(s?.name ?: "Andere Sportart", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight), modifier = Modifier.weight(1f))
                     Txt("Ändern", T.button, C.Teal, Modifier.clip(Corner).clickable { sport = null; other = false }.padding(12.dp))

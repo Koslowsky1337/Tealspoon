@@ -274,6 +274,7 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
             val text = when {
                 s.checked == 0 -> "Noch keine gescannten Produkte vorhanden."
                 s.failed == s.checked -> "Open Food Facts war nicht erreichbar. Versuche es später noch einmal."
+                s.changed == 0 && s.checked - s.failed == 1 -> "Ein Produkt geprüft, nichts hat sich geändert."
                 s.changed == 0 -> "${s.checked - s.failed} Produkte geprüft, nichts hat sich geändert."
                 s.changed == 1 -> "Ein Produkt hat neue Werte und wartet auf deine Prüfung."
                 else -> "${s.changed} Produkte haben neue Werte und warten auf deine Prüfung."

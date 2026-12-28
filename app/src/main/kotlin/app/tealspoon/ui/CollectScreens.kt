@@ -115,7 +115,7 @@ fun CollectScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) 
 /** Dasselbe Lebensmittel wiegt gekocht anders als roh. Hier wählt man, wie gewogen wird. */
 @Composable
 fun StateSheet(g: BlsGroup, onClose: () -> Unit, recipe: Boolean = false, onPick: (BlsFood) -> Unit) = Sheet(onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column {
         Heading(g.name, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(4.dp)
         Txt("Wie wiegst du es?" + if (recipe) " Im Rezept passt meistens „${g.first.state}“." else "", T.body, C.Body)
@@ -155,7 +155,7 @@ fun SeriesScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit, d
             }
             if (state.busy) CircularProgressIndicator(color = C.Teal)
         }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!allowed) {
                 Txt("Die Kamera ist nicht freigegeben. Erlaube den Zugriff oder tippe die Zahl unter dem Barcode ein.", T.body, C.Body)
                 LineButton("Kamera erlauben", { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth())
