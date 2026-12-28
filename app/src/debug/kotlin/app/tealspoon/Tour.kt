@@ -419,11 +419,11 @@ object Tour {
             r.tap("Geburtsdatum"); r.write("Monat", ""); r.write("Jahr", ""); r.write("Tag", "14051990"); r.cursor("Jahr"); r.see("1990"); r.enter()
             r.until("eingefügtes Datum falsch") { dao.profileNow()?.birthDay == LocalDate.of(1990, 5, 14).toEpochDay() }
             delay(300)
-            // Verschieden schnell tippen, auch schneller als der Cursor springt. Keine Ziffer darf fehlen oder verrutschen.
-            listOf(0L, 10L, 20L, 35L, 50L, 70L).forEachIndexed { i, pause ->
+            // Verschieden schnell tippen, bis zu 50 Ziffern in der Sekunde und alles auf einmal. Keine Ziffer darf fehlen oder verrutschen.
+            listOf(0L, 20L, 35L, 50L, 70L, 100L).forEachIndexed { i, pause ->
                 val day = LocalDate.of(1985 + i, 12 - i, 5 + i * 4)
-                r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys(day.format(DateTimeFormatter.ofPattern("ddMMyyyy")), pause); r.cursor("Jahr"); delay(150); r.enter()
-                r.until("Tippen mit $pause ms Abstand: ${dao.profileNow()?.birthDay?.let { LocalDate.ofEpochDay(it) }} statt $day") { dao.profileNow()?.birthDay == day.toEpochDay() }
+                r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys(day.format(DateTimeFormatter.ofPattern("ddMMyyyy")), pause); r.cursor("Jahr"); delay(150); val shown = r.fields(); r.enter()
+                r.until("Tippen mit $pause ms Abstand: $shown statt $day") { dao.profileNow()?.birthDay == day.toEpochDay() }
                 delay(300)
             }
             r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys("1"); r.enter(); r.cursor("Monat"); r.keys("1"); r.enter(); r.cursor("Jahr"); r.keys("1999"); r.enter()

@@ -234,7 +234,9 @@ fun Field(
         value != before && value != state.text -> TextFieldValue(value, TextRange(value.length))  // von außen geändert
         else -> state.copy(text = value)
     }
-    SideEffect { before = value; if (state != shown) state = shown }
+    // Nach einem Sprung steht die Markierung schon. Android meldet den Fokus etwas später, bis dahin kann bereits eine Ziffer getippt sein.
+    var placed by remember { mutableStateOf(false) }
+    SideEffect { before = value; if (state != shown) state = shown; if (target) placed = true }
     var focused by remember { mutableStateOf(false) }
     TextField(
         value = shown,
@@ -245,7 +247,8 @@ fun Field(
             if (typed && (!number || v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' })) onChange(v)
         },
         modifier = modifier.onFocusChanged {
-            if (number && it.isFocused && !focused) state = state.copy(selection = TextRange(if (select) 0 else state.text.length, state.text.length))
+            if (number && it.isFocused && !focused && !placed) state = state.copy(selection = TextRange(if (select) 0 else state.text.length, state.text.length))
+            if (it.isFocused) placed = false
             focused = it.isFocused
         }.defaultMinSize(minWidth = 60.dp),
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },

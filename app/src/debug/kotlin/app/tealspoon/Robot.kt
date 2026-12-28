@@ -288,6 +288,9 @@ class Robot(private val activity: TourActivity) {
         if (pause > 0) delay(pause)
     }
 
+    /** Was gerade in den Eingabefeldern steht, für Fehlermeldungen. */
+    fun fields(): String = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text }.joinToString("/")
+
     /** Die Eingabetaste der Tastatur. */
     suspend fun enter() {
         find("Eingabefeld mit Cursor", 4_000, false, ::focused).config[SemanticsActions.OnImeAction].action?.invoke()
