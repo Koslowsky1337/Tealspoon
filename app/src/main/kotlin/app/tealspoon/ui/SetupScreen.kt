@@ -128,13 +128,14 @@ private fun SizeStep(vm: MainVm, body: BodyState, next: () -> Unit) {
     Question("Wie groß und wie schwer bist du?", "Am besten morgens und ohne Kleidung wiegen.")
     Field("Größe", height, { height = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = "cm",
         error = if (h != null && height.length >= 3 && h !in 120.0..230.0) "Möglich sind 120 bis 230 cm" else null)
-    Field("Gewicht", weight, { weight = it }, Modifier.fillMaxWidth(), number = true, suffix = "kg", last = true,
-        error = if (w != null && weight.length >= 3 && w !in 30.0..350.0) "Möglich sind 30 bis 350 kg" else null)
-    MainButton("Weiter", {
+    val save = if (h != null && h in 120.0..230.0 && w != null && w in 30.0..350.0) ({
         vm.saveProfile { it.copy(heightCm = h) }
-        if (w != body.currentKg) vm.saveWeight(today(), w!!)
+        if (w != body.currentKg) vm.saveWeight(today(), w)
         next()
-    }, Modifier.fillMaxWidth(), enabled = h != null && h in 120.0..230.0 && w != null && w in 30.0..350.0)
+    }) else null
+    Field("Gewicht", weight, { weight = it }, Modifier.fillMaxWidth(), number = true, suffix = "kg", last = true, onDone = save,
+        error = if (w != null && weight.length >= 3 && w !in 30.0..350.0) "Möglich sind 30 bis 350 kg" else null)
+    MainButton("Weiter", { save?.invoke() }, Modifier.fillMaxWidth(), enabled = save != null)
 }
 
 @Composable

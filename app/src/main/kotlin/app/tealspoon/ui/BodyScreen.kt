@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -54,6 +57,7 @@ import app.tealspoon.core.Goal
 import app.tealspoon.core.Pal
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sex
+import app.tealspoon.core.datePartDone
 import app.tealspoon.data.SportAnswer
 import app.tealspoon.data.WeightEntry
 import app.tealspoon.today
@@ -248,10 +252,11 @@ fun NumberSheet(title: String, unit: String, start: Double?, range: ClosedFloati
     val v = parseNumber(text)
     Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
     Gap(12.dp)
-    Field(title, text, { text = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = unit, last = true, hint = hint,
+    val save = if (v != null && v in range) ({ onSave(v) }) else null
+    Field(title, text, { text = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = unit, last = true, hint = hint, onDone = save,
         error = if (v != null && text.length >= 3 && v !in range) "Möglich sind ${fmt(range.start)} bis ${fmt(range.endInclusive)} $unit" else null)
     Gap(14.dp)
-    MainButton("Speichern", { onSave(v!!) }, Modifier.fillMaxWidth(), enabled = v != null && v in range)
+    MainButton("Speichern", { save?.invoke() }, Modifier.fillMaxWidth(), enabled = save != null)
 }
 
 @Composable
@@ -261,23 +266,31 @@ private fun BirthSheet(start: Long?, onClose: () -> Unit, onSave: (Long) -> Unit
     BirthForm(start, "Speichern", onSave)
 }
 
+/** Tag, Monat, Jahr. Ist ein Feld fertig getippt, springt der Cursor weiter. Beim Verlassen wird aus „5“ „05“. */
 @Composable
 fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
     val old = start?.let { LocalDate.ofEpochDay(it) }
-    var d by remember { mutableStateOf(old?.dayOfMonth?.toString() ?: "") }
-    var m by remember { mutableStateOf(old?.monthValue?.toString() ?: "") }
+    fun two(v: String) = if (v.length == 1 && v != "0") "0$v" else v
+    var d by remember { mutableStateOf(two(old?.dayOfMonth?.toString() ?: "")) }
+    var m by remember { mutableStateOf(two(old?.monthValue?.toString() ?: "")) }
     var y by remember { mutableStateOf(old?.year?.toString() ?: "") }
     fun digits(v: String, max: Int) = v.filter { it.isDigit() }.take(max)
     val date = runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
         ?.takeIf { it.year >= 1905 && it.toEpochDay() <= today() }
+    val save = if (date != null) ({ onSave(date.toEpochDay()) }) else null
+    val month = remember { FocusRequester() }
+    val year = remember { FocusRequester() }
+    fun wrong(v: String, max: Int) = if (v.length == 2 && v.toInt() !in 1..max) "1 bis $max" else null
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field("Tag", d, { d = digits(it, 2) }, rememberAutoFocus().weight(1f), number = true)
-        Field("Monat", m, { m = digits(it, 2) }, Modifier.weight(1f), number = true)
-        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f), number = true, last = true)
+        Field("Tag", d, { d = digits(it, 2); if (datePartDone(it, 31)) month.requestFocus() },
+            rememberAutoFocus().weight(1f).onFocusChanged { if (!it.isFocused) d = two(d) }, number = true, error = wrong(d, 31))
+        Field("Monat", m, { m = digits(it, 2); if (datePartDone(it, 12)) year.requestFocus() },
+            Modifier.weight(1f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, error = wrong(m, 12))
+        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f).focusRequester(year), number = true, last = true, onDone = save)
     }
     if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
     Gap(14.dp)
-    MainButton(confirm, { onSave(date!!.toEpochDay()) }, Modifier.fillMaxWidth(), enabled = date != null)
+    MainButton(confirm, { save?.invoke() }, Modifier.fillMaxWidth(), enabled = save != null)
 }
 
 @Composable
@@ -376,11 +389,12 @@ private fun WeightTab(vm: MainVm, body: BodyState) {
         val bad = v != null && t.length >= 2 && low != null && v < low
         Heading("Zielgewicht", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(12.dp)
-        Field("Zielgewicht", t, { t = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = "kg", last = true,
+        val save = if (v != null && !bad && v in 30.0..350.0) ({ vm.saveProfile { it.copy(targetKg = v) }; target = false }) else null
+        Field("Zielgewicht", t, { t = it }, rememberAutoFocus().fillMaxWidth(), number = true, suffix = "kg", last = true, onDone = save,
             hint = p.heightCm?.let { "Normalgewicht bei deiner Größe: ${fmt(Science.weightAtBmi(18.5, it))} bis ${fmt(Science.weightAtBmi(24.9, it))} kg" },
             error = if (bad) "Das wäre Untergewicht. Möglich ab ${fmt(ceil(low!!))} kg." else null)
         Gap(14.dp)
-        MainButton("Speichern", { vm.saveProfile { it.copy(targetKg = v) }; target = false }, Modifier.fillMaxWidth(), enabled = v != null && !bad && v in 30.0..350.0)
+        MainButton("Speichern", { save?.invoke() }, Modifier.fillMaxWidth(), enabled = save != null)
         if (p.targetKg != null) { Gap(10.dp); LineButton("Kein Zielgewicht", { vm.saveProfile { it.copy(targetKg = null) }; target = false }, Modifier.fillMaxWidth(), color = C.Outline) }
     }
     edit?.let { w ->

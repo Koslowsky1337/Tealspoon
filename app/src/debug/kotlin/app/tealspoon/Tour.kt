@@ -133,6 +133,30 @@ class Robot(private val activity: TourActivity) {
         delay(150)
     }
 
+    private fun focused(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Focused) == true && n.config.contains(SemanticsActions.InsertTextAtCursor)
+
+    /** Wartet, bis der Cursor in diesem Feld steht. */
+    suspend fun cursor(label: String) {
+        try {
+            find(label, 3_000) { focused(it) && matches(it, label, true) }
+        } catch (_: RobotError) {
+            throw RobotError("Cursor nicht in „$label“, sondern in „${nodes().firstOrNull(::focused)?.let { texts(it).joinToString(" ") } ?: "keinem Feld"}“")
+        }
+        delay(80)
+    }
+
+    /** Tippt Zeichen für Zeichen dort, wo der Cursor gerade steht. So zeigt sich, ob er von selbst weiterspringt. */
+    suspend fun keys(text: String) = text.forEach { c ->
+        find("Eingabefeld mit Cursor", 3_000, ::focused).config[SemanticsActions.InsertTextAtCursor].action?.invoke(AnnotatedString("$c"))
+        delay(90)
+    }
+
+    /** Die Eingabetaste der Tastatur. */
+    suspend fun enter() {
+        find("Eingabefeld mit Cursor", 3_000, ::focused).config[SemanticsActions.OnImeAction].action?.invoke()
+        delay(250)
+    }
+
     suspend fun back() {
         activity.onBackPressedDispatcher.onBackPressed()
         delay(350)
@@ -187,8 +211,8 @@ object Tour {
         step("Einrichtung") {
             r.see("Willkommen bei Tealspoon")
             r.tap("Einrichten"); r.tap("Männlich")
-            r.write("Tag", "14"); r.write("Monat", "5"); r.write("Jahr", "1990"); r.tap("Weiter")
-            r.write("Größe", "178"); r.write("Gewicht", "82"); r.tap("Weiter")
+            r.cursor("Tag"); r.keys("1451990"); r.see("05"); r.enter()
+            r.cursor("Größe"); r.keys("178"); r.enter(); r.cursor("Gewicht"); r.keys("82"); r.enter()
             r.tap("Sitzen, stehen und gehen"); r.tap("Weiß ich nicht"); r.tap("Langsam abnehmen")
             val plan = vm.body.value.planFor(t) ?: throw RobotError("kein Tagesziel berechnet")
             val expected = (10 * 82.0 + 6.25 * 178 - 5 * vm.body.value.ageOn(t)!! + 5) * 1.6 - 300
@@ -256,6 +280,23 @@ object Tour {
         }
         step("Taille und BMI") {
             r.tap("Körper"); r.tap("Taille (freiwillig)"); r.write("Taille", "86"); r.tap("Speichern"); r.see("0,48, im grünen Bereich")
+        }
+        step("Weiterspringen beim Eintippen") {
+            val before = dao.profileNow()?.birthDay
+            suspend fun born(keys: String, expected: LocalDate) {
+                r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys(keys); r.cursor("Jahr"); r.enter()
+                r.until("Geburtsdatum nach „$keys“ falsch") { dao.profileNow()?.birthDay == expected.toEpochDay() }
+                delay(300)
+            }
+            r.tap("Körper")
+            born("28121985", LocalDate.of(1985, 12, 28))
+            born("7.3.2001", LocalDate.of(2001, 3, 7))
+            r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys("1"); r.enter(); r.cursor("Monat"); r.keys("1"); r.enter(); r.cursor("Jahr"); r.keys("1999"); r.enter()
+            r.until("Geburtsdatum mit Eingabetaste falsch") { dao.profileNow()?.birthDay == LocalDate.of(1999, 1, 1).toEpochDay() }
+            vm.saveProfile { it.copy(birthDay = before) }
+            r.back()
+            r.tap("Produkte"); r.tap("Produkt ohne Barcode hinzufügen"); r.tap("Selbst anlegen"); r.tap("Name")
+            listOf("Name", "Marke", "Brennwert", "Eiweiß", "Fett", "gesättigt", "Kohlenhydrate", "Zucker", "Ballaststoffe", "Salz").forEach { r.cursor(it); if (it != "Salz") r.enter() }
         }
         step("Woche und Monat") {
             r.tap("Woche"); r.see("kcal am Tag"); r.see("Aktive Minuten"); r.tap("Vorherige Woche"); r.see("Letzte Woche")

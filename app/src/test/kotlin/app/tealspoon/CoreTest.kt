@@ -50,6 +50,15 @@ class CoreTest {
     }
 }
 
+class DateInputTest {
+    @Test fun jumpsOnlyWhenDayOrMonthIsComplete() {
+        listOf("28", "4", "9", "05", "31", "1.", "3,").forEach { assertTrue(it, datePartDone(it, 31)) }
+        listOf("", "1", "2", "3", "0", "00", "32", "39", ".", ".1").forEach { assertFalse(it, datePartDone(it, 31)) }
+        listOf("2", "9", "10", "12", "01", "1.").forEach { assertTrue(it, datePartDone(it, 12)) }
+        listOf("1", "0", "13", "19", "00").forEach { assertFalse(it, datePartDone(it, 12)) }
+    }
+}
+
 class ShoppingTest {
     @Test fun packSizes() {
         assertEquals(500.0, Shopping.packSize("500 g", "g")!!, 0.0)

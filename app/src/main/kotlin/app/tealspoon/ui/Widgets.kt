@@ -32,14 +32,18 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,9 +55,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -153,16 +159,31 @@ fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
     }
 }
 
+/**
+ * Eingabefeld. Die Eingabetaste springt ins nächste Feld, beim letzten ruft sie [onDone] auf oder schließt die Tastatur.
+ * Springt der Cursor in ein Zahlenfeld, ist der alte Wert markiert, und die erste Ziffer ersetzt ihn. Antippen setzt den Cursor wie gewohnt.
+ */
 @Composable
 fun Field(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     number: Boolean = false, suffix: String? = null, error: String? = null, hint: String? = null,
     bg: Color = C.Surface, last: Boolean = false, onDone: (() -> Unit)? = null,
 ) {
+    var state by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = state.copy(text = value)
+    SideEffect { if (state != shown) state = shown }
+    var focused by remember { mutableStateOf(false) }
     TextField(
-        value = value,
-        onValueChange = { v -> if (!number) onChange(v) else if (v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' }) onChange(v) },
-        modifier = modifier.defaultMinSize(minWidth = 60.dp),
+        value = shown,
+        onValueChange = { new ->
+            val v = new.text
+            state = new
+            if (v != value && (!number || v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' })) onChange(v)
+        },
+        modifier = modifier.onFocusChanged {
+            if (number && it.isFocused && !focused) state = state.copy(selection = TextRange(0, state.text.length))
+            focused = it.isFocused
+        }.defaultMinSize(minWidth = 60.dp),
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = suffix?.let { { Text(it) } },
         isError = error != null,

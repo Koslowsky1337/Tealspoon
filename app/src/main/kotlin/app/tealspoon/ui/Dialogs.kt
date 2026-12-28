@@ -142,9 +142,10 @@ fun NameSheet(title: String, label: String, start: String, confirm: String, onCl
     var name by remember { mutableStateOf(start) }
     Heading(title, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
     Gap(12.dp)
-    Field(label, name, { name = it.take(80) }, rememberAutoFocus().fillMaxWidth(), last = true)
+    val save = if (name.isNotBlank()) ({ onConfirm(name.trim()) }) else null
+    Field(label, name, { name = it.take(80) }, rememberAutoFocus().fillMaxWidth(), last = true, onDone = save)
     Gap(14.dp)
-    MainButton(confirm, { onConfirm(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
+    MainButton(confirm, { save?.invoke() }, Modifier.fillMaxWidth(), enabled = save != null)
 }
 
 @Composable

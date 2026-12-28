@@ -84,6 +84,16 @@ def write(text):
     time.sleep(0.6)
 
 
+def keys(text):
+    """Tippt auf der Bildschirmtastatur, wie ein Mensch. > ist die Eingabetaste. Lage der Tasten: Ziffernblock auf dem Pixel 6."""
+    x, y = (140, 432, 720, 972), (1686, 1850, 2014, 2178)
+    pad = {str(n): (x[(n - 1) % 3], y[(n - 1) // 3]) for n in range(1, 10)} | {"0": (x[1], y[3]), ">": (x[3], y[3]), "<": (x[3], y[2])}
+    for c in text:
+        adb("shell", "input", "tap", *map(str, pad[c]))
+        time.sleep(0.25)
+    time.sleep(0.6)
+
+
 def shot(name):
     time.sleep(0.7)
     with open(f"{OUT}/{current}-{name}.png", "wb") as f:
@@ -428,17 +438,19 @@ def einrichtung():
     tap("Einrichten")
     shot("2-formel")
     tap("Männlich")
-    time.sleep(1)
-    for field, value in (("Tag", "14"), ("Monat", "5"), ("Jahr", "1990")):
-        tap(field)
-        write(value)
+    time.sleep(2)
+    keys("14")
+    shot("3-monat")  # Der Cursor muss jetzt schon im Monat stehen.
+    keys("51990")
     shot("3-geburt")
-    tap("Weiter")
-    for field, value in (("Größe", "178"), ("Gewicht", "82")):
-        tap(field)
-        write(value)
+    keys(">")
+    see("Wie groß und wie schwer bist du?")
+    time.sleep(1.5)
+    keys("178>")
+    shot("4-gewicht")
+    keys("82")
     shot("4-groesse")
-    tap("Weiter")
+    keys(">")
     shot("5-alltag")
     tap("Sitzen, stehen und gehen")
     shot("6-koerperfett")
