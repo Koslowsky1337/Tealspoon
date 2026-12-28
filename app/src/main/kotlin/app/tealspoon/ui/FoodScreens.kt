@@ -84,7 +84,7 @@ private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = fal
             if (mark) Box(Modifier.size(44.dp).clip(Corner).background(C.Teal), contentAlignment = Alignment.Center) { Icon(I.Check, "Im Rezept", tint = C.Ink, modifier = Modifier.size(26.dp)) } else picture()
             Column(Modifier.weight(1f)) {
                 Txt(name, T.medium, maxLines = 2)
-                if (sub.isNotEmpty()) Txt(sub, T.small, if (warn) C.Warn else C.Soft, maxLines = 1)
+                if (sub.isNotEmpty()) Txt(sub, T.small, if (warn) C.Warn else C.Soft, maxLines = 2)
             }
             Txt(fmt(n.kcal), T.num, modifier = Modifier.width(col(44.dp)), align = TextAlign.End, maxLines = 1, fit = true)
             Txt(fmt(n.protein, 1), T.num, C.Leaf, Modifier.width(col(44.dp)), TextAlign.End, 1, true)

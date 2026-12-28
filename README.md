@@ -8,7 +8,7 @@ Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Ess
 2. Datei öffnen und die Installation aus dieser Quelle erlauben.
 
 - **`Tealspoon.apk`** ist für den Alltag. Neue Versionen lassen sich immer darüber installieren. Bei jedem Bau wird das gegen die letzte Version geprüft, sonst erscheint sie nicht. Es gibt sie, sobald der eigene Signaturschlüssel hinterlegt ist.
-- **`Tealspoon-Test.apk`** ist zum Ausprobieren. Unter **Einstellungen** (Zahnrad) hat sie einen Testbereich mit Selbsttest, Checkliste, Beispieldaten und Protokoll. Der Selbsttest bedient die App mit Beispieldaten in einem eigenen Fenster. Ohne eigenen Signaturschlüssel kann sich ihre Signatur ändern, dann steht ein Hinweis beim Release.
+- **`Tealspoon-Test.apk`** ist zum Ausprobieren. Unter **Einstellungen** (Zahnrad) hat sie einen Testbereich mit Selbsttest, Checkliste, Beispieldaten und Protokoll. Der Selbsttest bedient jeden Bereich der App mit Beispieldaten in einem eigenen Fenster und stellt zum Schluss kleine Bildschirme und große Schrift nach. Ohne eigenen Signaturschlüssel kann sich ihre Signatur ändern, dann steht ein Hinweis beim Release.
 
 Beide Apps lassen sich nebeneinander installieren, jede hat ihre eigenen Daten. Mit einem Backup kommen die Daten von der einen in die andere.
 

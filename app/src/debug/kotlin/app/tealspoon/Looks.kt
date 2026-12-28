@@ -42,6 +42,7 @@ object Looks {
         page("Einrichtung, Ziel", "Halten") { r.tap("Weiß ich nicht") }
         page("Einrichtung, fertig", "Los geht's") { r.tap("Halten") }
         vm.finishSetup()
+        delay(500)
         withContext(Dispatchers.Default) { Demo.fill(a.repo) }
         vm.saveProfile { it.copy(confirmedAt = today() - 30) }
         delay(5_500)  // Der Hinweis auf neue Erfolge verschwindet.

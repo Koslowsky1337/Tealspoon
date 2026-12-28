@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -57,8 +58,8 @@ import app.tealspoon.core.Achievement
 import app.tealspoon.data.Notify
 import app.tealspoon.data.Open
 import app.tealspoon.ui.AchievementsScreen
-import app.tealspoon.ui.BodyScreen
 import app.tealspoon.ui.AmountsScreen
+import app.tealspoon.ui.BodyScreen
 import app.tealspoon.ui.C
 import app.tealspoon.ui.CollectScreen
 import app.tealspoon.ui.Corner
@@ -74,8 +75,8 @@ import app.tealspoon.ui.RecipesScreen
 import app.tealspoon.ui.ReviewScreen
 import app.tealspoon.ui.ScanScreen
 import app.tealspoon.ui.ScienceScreen
-import app.tealspoon.ui.SettingsScreen
 import app.tealspoon.ui.SeriesScreen
+import app.tealspoon.ui.SettingsScreen
 import app.tealspoon.ui.SetupScreen
 import app.tealspoon.ui.ShoppingScreen
 import app.tealspoon.ui.SportQuestion
@@ -226,7 +227,9 @@ private fun RowScope.NavItem(label: String, icon: ImageVector, on: Boolean, onCl
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
-        Txt(label, T.small, color, maxLines = 1, fit = true)
+        // Alle Beschriftungen gleich groß, auch bei großer Schrift.
+        val size = with(LocalDensity.current) { minOf(T.small.fontSize.toPx(), 15.dp.toPx()).toSp() }
+        Txt(label, T.small.copy(fontSize = size), color, maxLines = 1, fit = true)
     }
 }
 

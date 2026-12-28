@@ -433,6 +433,68 @@ def erinnerung():
     shot("3-sportart")
 
 
+def nachricht_nein():
+    """Direkt aus der Benachrichtigung mit Nein antworten, ohne die App zu öffnen."""
+    fresh(demo=True)
+    tap("Körper", last=True)
+    tap("Einstellungen und Backup")
+    reach("Sport-Erinnerung in 10 Sekunden")
+    tap("Sport-Erinnerung in 10 Sekunden")
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(16)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(3)
+    if not find("Nein", wait=3):  # eingeklappt
+        tap("Hast du heute Sport gemacht?")
+    else:
+        tap("Nein")
+    shot("1-beantwortet")
+    adb("shell", "cmd", "statusbar", "collapse")
+    start()
+    scroll()
+    see("Kein Sport")
+    shot("2-kein-sport")
+
+
+def drehen():
+    """Beim Drehen und nach einem Neustart durch Android darf nichts Eingetipptes verloren gehen."""
+    def turn(n):
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+        adb("shell", "settings", "put", "system", "user_rotation", str(n))
+        time.sleep(4)
+    fresh(demo=True)
+    close_hint()
+    tap("Produkte", last=True)
+    tap("Produkt ohne Barcode hinzufügen")
+    tap("Selbst anlegen")
+    tap("Name")
+    write("Drehkuchen")
+    try:
+        turn(1)
+        shot("1-formular")
+        see("Drehkuchen")
+        turn(0)
+        see("Drehkuchen")
+        back()
+        for _ in range(3):
+            if not find("Heute", wait=2):
+                back()
+        turn(1)
+        shot("2-quer")
+        tap("Produkt scannen")
+        time.sleep(3)
+        shot("3-scanner")
+    finally:
+        turn(0)
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(2)
+    adb("shell", "am", "kill", PKG)
+    time.sleep(1)
+    start()
+    see("kcal übrig")
+    shot("4-neustart")
+
+
 def quellen():
     fresh(demo=True)
     tap("Körper", last=True)
@@ -611,7 +673,7 @@ def update():
     shot("2-angaben-noch-da")
 
 
-FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
+FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, rezept_neu, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung, nachricht_nein, drehen] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

@@ -107,7 +107,7 @@ jobs:
           - { id: vorrat, name: Scannen und Vorrat, features: scannen ohne_barcode pruefung }
           - { id: alltag, name: "Tagebuch, Rezepte, Sport", features: tagebuch rezepte sport sport_nein_spaeter }
           - { id: rest, name: Erfolge und Backup, features: erfolge backup quellen }
-          - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung, bilder: "1" }
+          - { id: test, name: Testbereich und Erinnerung, features: testbereich erinnerung nachricht_nein drehen, bilder: "1" }
           - { id: alt, name: Android 8, features: testbereich bedarf rezept_neu, api: 26 }
     steps:
       - uses: actions/checkout@v5
