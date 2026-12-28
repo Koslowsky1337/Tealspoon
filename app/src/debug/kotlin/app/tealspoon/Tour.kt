@@ -81,6 +81,7 @@ object Tour {
                     "ok ${(System.currentTimeMillis() - start) / 100 / 10.0} s$skipped"
                 } finally {
                     a.shelf.offline = false; a.shelf.busy = false; a.answer = null
+                    if (r.holding) r.cancelSwipe()
                     repeat(6) { if (!vm.setup.value && vm.guide.value == null && !r.atHome()) r.back() }
                     if (vm.guide.value == null) vm.showToday()
                     delay(200)

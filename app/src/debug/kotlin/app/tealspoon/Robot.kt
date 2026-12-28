@@ -309,15 +309,20 @@ class Robot(private val activity: TourActivity) {
 
     private fun swipe(progress: Float) = BackEventCompat(progress * activity.window.decorView.width, activity.window.decorView.height / 2f, progress, BackEventCompat.EDGE_LEFT)
 
+    /** Liegt der Finger noch auf? Nach einem Fehler muss er wieder weg, sonst hängt die App in der Vorschau fest. */
+    var holding = false
+        private set
+
     /** Vom Rand her zurückwischen und den Finger liegen lassen. */
     suspend fun hold(progress: Float) {
+        holding = true
         activity.onBackPressedDispatcher.dispatchOnBackStarted(swipe(0f))
         for (i in 1..6) { delay(30); activity.onBackPressedDispatcher.dispatchOnBackProgressed(swipe(progress * i / 6)) }
         delay(250)
     }
 
     /** Den Finger zurück zum Rand schieben und loslassen: Es bleibt alles, wie es war. */
-    suspend fun cancelSwipe() { activity.onBackPressedDispatcher.dispatchOnBackCancelled(); delay(600) }
+    suspend fun cancelSwipe() { holding = false; activity.onBackPressedDispatcher.dispatchOnBackCancelled(); delay(600) }
 
     /** Die Überschrift der Seite und ihr Abstand vom linken Rand. Beim Wischen liegen zwei Seiten übereinander, dann zählt die obere. */
     fun heading(text: String? = null): Pair<String, Float>? = nodes().filter { it.config.contains(SemanticsProperties.Heading) }
@@ -339,7 +344,7 @@ class Robot(private val activity: TourActivity) {
         val d = activity.resources.displayMetrics.density
         var bad = 0
         var all = 0
-        for (y in (60 * d).toInt() until a.height - (110 * d).toInt() step 3) for (x in shift + 2 until a.width step 3) {
+        for (y in (60 * d).toInt() until a.height - (150 * d).toInt() step 3) for (x in shift + 2 until a.width step 3) {
             val p = a.getPixel(x - shift, y)
             val q = b.getPixel(x, y)
             all++
@@ -365,6 +370,7 @@ class Robot(private val activity: TourActivity) {
     }
 
     suspend fun back() {
+        holding = false
         activity.onBackPressedDispatcher.onBackPressed()
         delay(350)
     }

@@ -73,7 +73,7 @@ fun AutoBackupPart(vm: MainVm) {
             val p = vm.prefs
             val uri = p.backupUri
             if (uri == null) {
-                Txt("Alle Daten liegen nur auf diesem Gerät. Wähle einmal einen Ort in deiner Cloud. Danach sichert die App von selbst, im WLAN jeden Tag, an dem sich etwas geändert hat.", T.body, C.Body)
+                Txt("Alle Daten liegen nur auf diesem Gerät. Wähle einmal einen Ort in deiner Cloud, dann sichert die App Änderungen im WLAN täglich von selbst.", T.body, C.Body)
                 MainButton(if (busy) "Sichert …" else "Ort wählen", { message = null; asking = true }, Modifier.fillMaxWidth(), enabled = !busy)
             } else {
                 val cloud = BackupRule.cloud(Uri.parse(uri).authority)
