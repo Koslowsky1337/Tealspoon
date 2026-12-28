@@ -252,6 +252,8 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
         if (draft != null) repo.fetchImage(id)
     }
 
+    fun rememberOffer(p: Product, term: String) = viewModelScope.launch { repo.dao.product(p.id)?.let { repo.dao.update(it.copy(offerTerm = term)) } }
+
     fun deleteProduct(p: Product) = viewModelScope.launch { repo.remove(p) }
     fun setImage(id: Long, uri: Uri) = viewModelScope.launch { repo.setImage(id, uri) }
     fun setImage(id: Long, bmp: Bitmap) = viewModelScope.launch { repo.setImage(id, bmp) }

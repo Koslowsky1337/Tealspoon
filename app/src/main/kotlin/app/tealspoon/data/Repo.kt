@@ -56,7 +56,7 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
             Product(
                 source = Source.OFF, barcode = p.barcode, name = p.name, brand = p.brand, packaging = p.packaging,
                 unit = p.unit, nutrition = n, servingSize = p.servingSize, imageUrl = p.imageUrl,
-                baseline = json.encodeToString(n), checkedAt = now, createdAt = now, aisle = (p.aisle ?: Aisle.OTHER).name,
+                baseline = json.encodeToString(n), checkedAt = now, createdAt = now, aisle = (p.aisle ?: Aisle.OTHER).name, hints = p.hints.joinToString("|"),
             ),
         )
         return id
@@ -118,7 +118,7 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
             p.copy(
                 edited = true, createdAt = now,
                 source = if (draft != null) Source.OFF else Source.OWN,
-                imageUrl = draft?.imageUrl, servingSize = draft?.servingSize, aisle = (draft?.aisle ?: Aisle.OTHER).name,
+                imageUrl = draft?.imageUrl, servingSize = draft?.servingSize, aisle = (draft?.aisle ?: Aisle.OTHER).name, hints = draft?.hints.orEmpty().joinToString("|"),
                 checkedAt = if (draft != null) now else 0,
             ),
         )
@@ -158,10 +158,11 @@ class Repo(private val context: Context, val db: AppDb, private val off: OpenFoo
                             baseline = p.baseline ?: now?.let { json.encodeToString(it) },
                             imageUrl = p.imageUrl ?: r.product.imageUrl,
                             aisle = r.product.aisle?.name ?: p.aisle ?: Aisle.OTHER.name,
+                            hints = r.product.hints.joinToString("|").ifEmpty { p.hints.orEmpty() },
                         ),
                     )
                 }
-                OffResult.NotFound -> dao.product(old.id)?.let { dao.update(it.copy(checkedAt = System.currentTimeMillis(), aisle = it.aisle ?: Aisle.OTHER.name)) }
+                OffResult.NotFound -> dao.product(old.id)?.let { dao.update(it.copy(checkedAt = System.currentTimeMillis(), aisle = it.aisle ?: Aisle.OTHER.name, hints = it.hints.orEmpty())) }
                 OffResult.Offline, OffResult.Busy -> failed++
             }
         }

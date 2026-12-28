@@ -39,6 +39,8 @@ object I {
     val Trash = stroke("trash", "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5")
     val Light = stroke("light", "M8 3h8l-1.500 6h-5zM9.500 9v11h5V9M12 12v2")
     val Check = stroke("check", "M5 12.500l4.500 4.500L19 7")
+    val Tag = stroke("tag", "M4 4h8l8 8a1.400 1.400 0 0 1 0 2l-6 6a1.400 1.400 0 0 1-2 0l-8-8zM8.200 8.200v.1")
+    val Out = stroke("out", "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5")
     val Clock = stroke("clock", ring(12.0, 12.0, 8.0) + "M12 7.500V12l3 2")
     val Run = stroke("run", ring(14.5, 4.5, 1.7) + "M6 9l4-2 4 2-2.500 5 3.500 2.500L14 21M11.500 14l-2 3.500H5M14 9l1.500 2.500H19")
     val Info = stroke("info", ring(12.0, 12.0, 8.5) + "M12 11v5M12 8v.1")

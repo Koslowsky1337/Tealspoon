@@ -254,6 +254,7 @@ fun ProductScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) 
     val products by vm.allProducts.collectAsStateWithLifecycle()
     val p = products.firstOrNull { it.id == id } ?: return
     var eating by remember { mutableStateOf(false) }
+    var offers by rememberSaveable { mutableStateOf(false) }
     var photo by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.setImage(id, uri) }
@@ -287,8 +288,12 @@ fun ProductScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) 
             }
             Txt(sourceText(p), T.small, C.Soft)
         }
-        MainButton("Eintragen", { eating = true }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LineButton("Angebote", { offers = true }, Modifier.weight(1f))
+            MainButton("Eintragen", { eating = true }, Modifier.weight(1.4f))
+        }
     }
+    if (offers) OffersSheet(p.name, p, { x, term -> vm.rememberOffer(x, term) }, { offers = false })
 
     var eatDay by remember { mutableLongStateOf(maxOf(vm.day.value, today())) }
     if (eating) AmountSheet(

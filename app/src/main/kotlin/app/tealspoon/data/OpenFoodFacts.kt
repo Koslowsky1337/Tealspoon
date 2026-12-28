@@ -33,6 +33,8 @@ data class OffProduct(
     val servingSize: Double?,
     val imageUrl: String?,
     val aisle: Aisle? = null,
+    /** Bezeichnung und deutsche Kategorienamen, das Genaueste zuerst. */
+    val hints: List<String> = emptyList(),
 ) {
     val nutrition: Nutrition?
         get() = if (kcal == null || protein == null) null
@@ -94,7 +96,7 @@ class OpenFoodFacts(private val userAgent: String) {
 
     companion object {
         const val FIELDS = "code,product_name,product_name_de,generic_name_de,brands,quantity,product_quantity_unit," +
-            "serving_quantity,image_front_url,image_front_small_url,selected_images,nutriments,nutrition,categories_tags"
+            "serving_quantity,image_front_url,image_front_small_url,selected_images,nutriments,nutrition,categories_tags,categories_tags_de"
     }
 }
 
@@ -147,8 +149,15 @@ object OffParser {
                 servingSize = p.number("serving_quantity")?.takeIf { it in 1.0..2000.0 },
                 imageUrl = image,
                 aisle = (p["categories_tags"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.let(Aisle::ofTags),
+                hints = hints(p),
             ),
         )
+    }
+
+    /** Kategorien kommen vom Groben zum Feinen. Nicht übersetzte tragen ein Kürzel wie "en:" und fallen weg. */
+    private fun hints(p: JsonObject): List<String> {
+        val groups = (p["categories_tags_de"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty().asReversed().filter { ':' !in it }
+        return (listOfNotNull(p.text("generic_name_de")) + groups).map { it.replace('|', ' ').trim().take(80) }.filter { it.isNotEmpty() }.distinct().take(10)
     }
 
     private fun Double.grams(): Double? = takeIf { it in 0.0..100.0 }

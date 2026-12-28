@@ -433,6 +433,41 @@ def woche():
     shot("8-monat")
 
 
+def angebote():
+    fresh(demo=True)
+    close_hint()
+    tap("Produkte", last=True)
+    tap("Rote Linsen")
+    see("Eintragen")
+    shot("1-produkt")
+    tap("Angebote")
+    see("alle Marken")
+    see("Feldgut Linsen")
+    shot("2-auswahl")
+    tap("Linsen")
+    time.sleep(6)
+    shot("3-browser")
+    top = adb("shell", "dumpsys", "activity", "activities")
+    print("BROWSER", re.findall(r"(?:topResumedActivity|mResumedActivity).*", top)[:2], "marktguru" in top, flush=True)
+    if "marktguru" not in top:
+        raise Missing("marktguru nicht geöffnet")
+    back()
+    time.sleep(1)
+    see("schon angesehen")
+    shot("4-zurueck")
+    back()
+    back()
+    tap("Heute", last=True)
+    tap("Woche")
+    scroll()
+    tap("Einkaufsliste", last=True)
+    see("Obst und Gemüse")
+    shot("5-liste")
+    tap("Angebote für Banane")
+    see("Bananen")
+    shot("6-banane")
+
+
 def planen():
     fresh(demo=True)
     close_hint()
@@ -503,7 +538,7 @@ def update():
     shot("2-angaben-noch-da")
 
 
-FEATURES = [einrichtung, woche, planen, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
+FEATURES = [einrichtung, woche, planen, angebote, naehrstoffe, lizenzen, bedarf, scannen, ohne_barcode, tagebuch, rezepte, pruefung, gewicht, sport, sport_nein_spaeter, erfolge, backup, quellen, testbereich, erinnerung] + ([update] if "UI_NEW_APK" in os.environ else [])
 
 print(adb("install", "-r", "-g", APK))
 # Der Emulator ist nach dem Start noch träge. Aufwärmen, und Hinweise des Systems ("System UI reagiert nicht") abschalten.

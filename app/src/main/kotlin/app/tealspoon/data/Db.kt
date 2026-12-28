@@ -23,7 +23,7 @@ interface AppDao {
     @Query("SELECT * FROM product WHERE id = :id") suspend fun product(id: Long): Product?
     @Query("SELECT * FROM product WHERE barcode = :code") suspend fun productByBarcode(code: String): Product?
     @Query("SELECT * FROM product WHERE blsCode = :code LIMIT 1") suspend fun productByBls(code: String): Product?
-    @Query("SELECT * FROM product WHERE source = 'OFF' AND barcode IS NOT NULL AND archived = 0 AND (checkedAt < :before OR aisle IS NULL) ORDER BY checkedAt LIMIT :limit")
+    @Query("SELECT * FROM product WHERE source = 'OFF' AND barcode IS NOT NULL AND archived = 0 AND (checkedAt < :before OR aisle IS NULL OR hints IS NULL) ORDER BY checkedAt LIMIT :limit")
     suspend fun dueForCheck(before: Long, limit: Int): List<Product>
     @Insert suspend fun insert(p: Product): Long
     @Update suspend fun update(p: Product)
@@ -97,7 +97,7 @@ interface AppDao {
         Product::class, Recipe::class, RecipeItem::class, DiaryEntry::class, WeightEntry::class,
         SportDay::class, SportEntry::class, Profile::class, Unlocked::class, Counter::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
@@ -105,7 +105,12 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun open(context: Context, name: String = "tealspoon.db"): AppDb =
-            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2, TO_3).build()
+            Room.databaseBuilder(context, AppDb::class.java, name).addMigrations(TO_2, TO_3, TO_4).build()
+
+        /** Version 4: Hinweise und eigener Begriff für die Angebotssuche. */
+        val TO_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = listOf("hints", "offerTerm").forEach { db.execSQL("ALTER TABLE `product` ADD COLUMN `$it` TEXT") }
+        }
 
         /** Version 3: Taillenumfang. */
         val TO_3 = object : Migration(2, 3) {

@@ -1,6 +1,6 @@
 # Tealspoon
 
-Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Essen planen, Einkaufsliste teilen, Kalorien und Nährstoffe im Blick behalten. Alle Daten bleiben auf dem Gerät. Ins Internet gehen nur Barcode-Abfragen und Produktbilder bei Open Food Facts.
+Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Essen planen, Einkaufsliste teilen, Kalorien und Nährstoffe im Blick behalten. Alle Daten bleiben auf dem Gerät. Ins Internet gehen nur Barcode-Abfragen und Produktbilder bei Open Food Facts. Der Knopf „Angebote“ öffnet zusätzlich marktguru.de im Browser, übergeben wird dabei nur der Suchbegriff.
 
 ## Installieren
 

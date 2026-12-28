@@ -47,7 +47,12 @@ data class Product(
     val archived: Boolean = false,
     /** Abteilung für die Einkaufsliste, Name aus [Aisle]. */
     val aisle: String? = null,
+    /** Bezeichnung und Kategorien von Open Food Facts, das Genaueste zuerst, getrennt mit |. Für die Angebotssuche. */
+    val hints: String? = null,
+    /** Eigener Suchbegriff für Angebote. */
+    val offerTerm: String? = null,
 ) {
+    val hintList: List<String> get() = hints?.split('|')?.filter { it.isNotEmpty() }.orEmpty()
     val shelf: Aisle get() = Aisle.byName(aisle) ?: blsCode?.let { Aisle.ofBls(it, name) } ?: Aisle.OTHER
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.room.Room
 import app.tealspoon.core.Achievements
+import app.tealspoon.core.Offers
 import app.tealspoon.core.Science
 import app.tealspoon.data.AppDb
 import app.tealspoon.data.Open
@@ -65,6 +66,13 @@ class TourActivity : ComponentActivity() {
         vm = MainVm(application, repo)
         setContent { TealspoonTheme { Root(vm) } }
         ready?.complete(this)
+    }
+
+    /** Statt den Browser zu öffnen, merkt sich der Rundgang nur die Adresse. */
+    var opened: String? = null
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        if (intent.action == Intent.ACTION_VIEW) opened = intent.dataString else super.startActivity(intent, options)
     }
 
     override fun onDestroy() {
@@ -254,6 +262,13 @@ object Tour {
         }
         step("Einkaufsliste") {
             r.tap("Woche"); r.tap("Einkaufsliste"); r.see("Obst und Gemüse"); r.see("Banane"); r.tap("Banane"); r.see("Schon da")
+        }
+        step("Angebote suchen") {
+            r.tap("Woche"); r.tap("Einkaufsliste"); r.tap("Angebote für Rote Linsen"); r.see("Feldgut Linsen"); r.tap("Linsen")
+            if (a.opened != Offers.url("Linsen")) throw RobotError("falsche Seite: ${a.opened}")
+            r.see("schon angesehen"); r.write("Anderer Begriff", "Linsen rot"); r.tap("Suchen")
+            r.until("eigener Begriff nicht gemerkt") { a.opened == Offers.url("Linsen rot") && dao.allProducts().any { it.name == "Rote Linsen" && it.offerTerm == "Linsen rot" } }
+            r.see("dein Begriff")
         }
         step("Geänderte Nährwerte prüfen") {
             r.tap("Produkte"); r.tap("Prüfen 1"); r.tap("Vollkornspaghetti", part = true); r.tap("Neue Werte übernehmen")

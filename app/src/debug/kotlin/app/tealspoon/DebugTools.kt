@@ -41,6 +41,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.tealspoon.core.FoodIcons
 import app.tealspoon.core.Nutrition
+import app.tealspoon.core.Offers
 import app.tealspoon.core.Science
 import app.tealspoon.core.Sex
 import app.tealspoon.data.Bls
@@ -180,6 +181,17 @@ object DebugTools {
         check("Backup speichern und einspielen") { Demo.roundtrip(context.applicationContext) }
         check("Update von Version 0.1") { Demo.update(context.applicationContext) }
         check("Essensplan und Einkaufsliste") { Demo.shopping(context.applicationContext) }
+        check("Suchbegriffe für Angebote") {
+            val t = product?.let { p -> Offers.terms(p.name, p.brand, p.hints).map { it.text } }.orEmpty()
+            if ("Haferflocken" in t) "ok ${t.joinToString()}" else "aus dem Barcode wurde $t"
+        }
+        check("Angebotsseite antwortet") {
+            withContext(Dispatchers.IO) {
+                val c = java.net.URL(Offers.url("Haferflocken")).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10_000; c.readTimeout = 10_000
+                try { ok(c.responseCode == 200, "Antwort ${c.responseCode}") } finally { c.disconnect() }
+            }
+        }
         check("Tagebuch als Tabelle") { Demo.csv(context.applicationContext) }
         check("Prüfung im Hintergrund geplant") {
             val state = withContext(Dispatchers.IO) { WorkManager.getInstance(context).getWorkInfosForUniqueWork("check").get() }.map { it.state }

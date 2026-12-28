@@ -2,6 +2,7 @@ package app.tealspoon
 
 import app.tealspoon.core.Aisle
 import app.tealspoon.core.Nutrition
+import app.tealspoon.core.Offers
 import app.tealspoon.core.Shopping
 import app.tealspoon.data.*
 import kotlinx.coroutines.runBlocking
@@ -69,6 +70,16 @@ class DataTest {
         assertNull(found("""{"product":{"product_name":"X","nutriments":{}}}""").aisle)
     }
 
+    /** Bezeichnung und Kategorien aus dem Scan landen in der richtigen Reihenfolge in der Angebotssuche. */
+    @Test fun scanGivesOfferHints() {
+        val p = found("""{"product":{"product_name":"Nutella","brands":"Ferrero","generic_name_de":"Nuss-Nugat-Creme",
+            "categories_tags_de":["Frühstück","Brotaufstriche","Süße Brotaufstriche","en:hazelnut-spreads"],"nutriments":{"energy-kcal_100g":539,"proteins_100g":6.3}}}""")
+        assertEquals(listOf("Nuss-Nugat-Creme", "Süße Brotaufstriche", "Brotaufstriche", "Frühstück"), p.hints)
+        val saved = Product(source = Source.OFF, name = p.name, brand = p.brand, nutrition = p.nutrition!!, hints = p.hints.joinToString("|"))
+        assertEquals(listOf("Nutella", "Nuss-Nougat-Creme", "Ferrero"), Offers.terms(saved.name, saved.brand, saved.hintList).map { it.text })
+        assertTrue(found("""{"product":{"product_name":"X","nutriments":{}}}""").hints.isEmpty())
+    }
+
     @Test fun planBecomesIngredients() {
         val n = Nutrition(100.0, 5.0)
         val products = listOf(Product(1, Source.OWN, name = "Nudeln", nutrition = n, packaging = "500 g", aisle = "PANTRY"), Product(2, Source.BLS, blsCode = "G560100", name = "Tomate roh", nutrition = n))
@@ -89,9 +100,11 @@ class DataTest {
         assumeTrue(System.getenv("LIVE_API") == "1")
         val api = OpenFoodFacts("Tealspoon/0.1 (https://github.com/Koslowsky1337/Tealspoon)")
         runBlocking {
-            for (code in listOf("3017620422003", "4000540000108", "4000417025005")) {
-                println("LIVE $code -> ${api.product(code)}")
-                Thread.sleep(1500)
+            for (code in listOf("3017620422003", "4000540000108", "4000417025005", "8076800195057", "4025500021474", "4008400202037", "5411188110835", "4001724819004", "4002309008574")) {
+                val r = api.product(code)
+                println("LIVE $code -> $r")
+                (r as? OffResult.Found)?.product?.let { p -> println("LIVE Angebote ${p.name} (${p.brand}) -> ${Offers.terms(p.name, p.brand, p.hints).map { it.text }}") }
+                Thread.sleep(4500)
             }
             println("LIVE unbekannt -> ${api.product("2001234567893")}")
             val r = api.product("3017620422003")

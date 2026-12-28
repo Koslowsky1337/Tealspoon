@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +34,7 @@ import app.tealspoon.MainVm
 import app.tealspoon.PLAN_DAYS
 import app.tealspoon.core.Periods
 import app.tealspoon.core.Shopping
+import app.tealspoon.core.ShoppingItem
 import app.tealspoon.data.ShoppingPlan
 import app.tealspoon.today
 import java.time.LocalDate
@@ -49,6 +51,7 @@ fun ShoppingScreen(vm: MainVm, start: Int, back: () -> Unit, go: (String) -> Uni
     var choice by rememberSaveable { mutableIntStateOf(start) }
     var have by remember { mutableStateOf(emptySet<Long>()) }
     var copied by remember { mutableStateOf(false) }
+    var offers by remember { mutableStateOf<ShoppingItem?>(null) }
     val next = Periods.week(today()).let { it.first + 7..it.last + 7 }
     val range = when (choice) { 0 -> today()..today() + 6; 1 -> next; else -> today()..today() + PLAN_DAYS }
     val entries = remember(diary, range) { diary.filter { it.planned && it.day in range } }
@@ -71,7 +74,7 @@ fun ShoppingScreen(vm: MainVm, start: Int, back: () -> Unit, go: (String) -> Uni
                 }
                 return@Column
             }
-            Txt("Tippe an, was du schon zu Hause hast.", T.body, C.Body)
+            Txt("Tippe an, was du schon zu Hause hast. Das Schild daneben sucht Angebote.", T.body, C.Body)
             items.groupBy { it.aisle }.forEach { (aisle, list) ->
                 Column {
                     Heading(aisle.label)
@@ -80,16 +83,20 @@ fun ShoppingScreen(vm: MainVm, start: Int, back: () -> Unit, go: (String) -> Uni
                     list.forEach { i ->
                         val off = i.productId in have
                         Row(
-                            Modifier.fillMaxWidth().toggleable(off, role = Role.Checkbox) { have = if (off) have - i.productId else have + i.productId; copied = false }.padding(vertical = 12.dp),
+                            Modifier.fillMaxWidth().toggleable(off, role = Role.Checkbox) { have = if (off) have - i.productId else have + i.productId; copied = false }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             val strike = if (off) TextDecoration.LineThrough else null
-                            Txt(i.name, T.medium.copy(textDecoration = strike), if (off) C.Soft else C.Text, Modifier.weight(1f))
+                            Txt(i.name, T.medium.copy(textDecoration = strike), if (off) C.Soft else C.Text, Modifier.weight(1f).padding(vertical = 8.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Txt(Shopping.amount(i.amount, i.unit), T.num.copy(textDecoration = strike), if (off) C.Soft else C.Text)
                                 i.packs?.let { Txt(if (it == 1) "1 Packung" else "$it Packungen", T.small, C.Soft) }
                             }
-                            Box(Modifier.size(24.dp)) { if (off) Icon(I.Check, "Schon da", tint = C.Teal, modifier = Modifier.size(24.dp)) }
+                            // Ein Platz für beides: Was man schon hat, braucht keine Angebote mehr.
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                if (off) Icon(I.Check, "Schon da", tint = C.Teal, modifier = Modifier.size(24.dp))
+                                else if (i.unit != "Portion") IconButton({ offers = i }) { Icon(I.Tag, "Angebote für ${i.name}", tint = C.Teal, modifier = Modifier.size(22.dp)) }
+                            }
                         }
                         Rule()
                     }
@@ -110,4 +117,5 @@ fun ShoppingScreen(vm: MainVm, start: Int, back: () -> Unit, go: (String) -> Uni
             }, Modifier.weight(1f), enabled = buy.isNotEmpty())
         }
     }
+    offers?.let { i -> OffersSheet(i.name, products.firstOrNull { it.id == i.productId }, { p, term -> vm.rememberOffer(p, term) }, { offers = null }) }
 }
