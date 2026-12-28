@@ -177,8 +177,9 @@ fun Field(
         value = shown,
         onValueChange = { new ->
             val v = new.text
+            val typed = v != state.text  // Beim Verlassen meldet sich das Feld noch einmal, ohne dass getippt wurde.
             state = new
-            if (v != value && (!number || v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' })) onChange(v)
+            if (typed && (!number || v.length <= 8 && v.all { it.isDigit() || it == ',' || it == '.' })) onChange(v)
         },
         modifier = modifier.onFocusChanged {
             if (number && it.isFocused && !focused) state = state.copy(selection = TextRange(0, state.text.length))
