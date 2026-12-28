@@ -268,7 +268,7 @@ object Tour {
             if (a.opened != Offers.url("Linsen")) throw RobotError("falsche Seite: ${a.opened}")
             r.see("schon angesehen"); r.write("Anderer Begriff", "Linsen rot"); r.tap("Suchen")
             r.until("eigener Begriff nicht gemerkt") { a.opened == Offers.url("Linsen rot") && dao.allProducts().any { it.name == "Rote Linsen" && it.offerTerm == "Linsen rot" } }
-            r.see("dein Begriff")
+            r.back(); r.tap("Angebote für Rote Linsen"); r.see("dein Begriff")
         }
         step("Geänderte Nährwerte prüfen") {
             r.tap("Produkte"); r.tap("Prüfen 1"); r.tap("Vollkornspaghetti", part = true); r.tap("Neue Werte übernehmen")

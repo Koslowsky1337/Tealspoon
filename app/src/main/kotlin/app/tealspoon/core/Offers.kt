@@ -39,7 +39,8 @@ object Offers {
         val inHints = hints.mapNotNull(::find)
         // Eine Zutat im Namen ("Activia Erdbeere") zählt weniger als das eigentliche Lebensmittel in den Kategorien.
         val word = inName?.takeIf { it.tier > 1 } ?: inHints.firstOrNull { it.tier > 1 } ?: inName ?: inHints.firstOrNull()
-        val title = if (inName == null) properName(name, maker) else ""
+        // "Nutella" von "Nutella": Dann ist die Marke selbst der genaue Begriff.
+        val title = if (inName == null) properName(name, maker).ifEmpty { maker } else ""
 
         val list = buildList {
             own?.trim()?.takeIf { it.isNotEmpty() }?.let { add(Term(it, Scope.OWN)) }
@@ -104,7 +105,7 @@ object Offers {
     // ---------- Marke und Eigenname ----------
 
     private fun brandOf(brand: String): String = brand.substringBefore(',').substringBefore('(').substringBefore('/')
-        .replace(Regex("""\s+(GmbH|AG|KG|SE|Co\.?|&\s*Co.*|Deutschland)\b.*"""), "").trim().take(30)
+        .replace(Regex("""\s+(GmbH|AG|KG|SE|SA|S\.A\.|N\.?V\.?|B\.?V\.?|SpA|S\.p\.A\.|Ltd|Inc|Co\.?|&\s*Co|Deutschland|Belux)(\s.*|$)""", RegexOption.IGNORE_CASE), "").trim().take(30)
 
     private val noise = setOf("bio", "das", "der", "die", "original", "classic", "natur", "neu", "und", "the", "roh", "vegan", "vegane", "veganer", "gegart", "gekocht", "gebraten", "getrocknet", "geräuchert", "reif", "vol").map(::fold).toSet()
     private val colour = Regex("(weiss|rot|grun|schwarz|gelb|braun|fein|zart|klein|gross|jung|frisch|echt)(e|er|es)")

@@ -106,6 +106,9 @@ class OffersTest {
     /** Sagt der Name nichts, helfen Bezeichnung und Kategorien aus dem Scan. */
     @Test fun hintsFillTheGap() {
         assertEquals(listOf("Nutella", "Nuss-Nougat-Creme", "Ferrero"), all("Nutella", "Ferrero", "Nuss-Nugat-Creme", "Süße Brotaufstriche", "Frühstück"))
+        assertEquals(listOf("Nutella", "Nuss-Nougat-Creme"), all("Nutella", "Nutella", "Nuss-Nougat-Creme"))
+        assertEquals(listOf("Mandeldrink", "Danone Mandeldrink", "Danone"), all("Alpro Mandeldrink, Original 1L", "Danone Belux nv", "Mandelmilch"))
+        assertEquals("Segafredo", all("Espresso", "Segafredo").last())
         assertEquals("Joghurt", kind("Activia Erdbeere", "Danone", "Fruchtjoghurts", "Milchprodukte"))
         assertEquals(listOf("Schokolade", "Ritter Sport Schokolade", "Ritter Sport"), all("Ritter Sport Marzipan", "Ritter Sport", "Schokoladen mit Marzipan", "Süßigkeiten"))
         assertEquals(listOf("Chipsfrisch", "Chips", "funny-frisch"), all("Chipsfrisch ungarisch", "funny-frisch", "Kartoffelchips", "Salzige Snacks"))
