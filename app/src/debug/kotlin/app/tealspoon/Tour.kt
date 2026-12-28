@@ -284,7 +284,7 @@ object Tour {
         step("Weiterspringen beim Eintippen") {
             val before = dao.profileNow()?.birthDay
             suspend fun born(keys: String, expected: LocalDate) {
-                r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys(keys); r.cursor("Jahr"); r.enter()
+                r.tap("Geburtsdatum"); r.cursor("Tag"); r.keys(keys); r.cursor("Jahr"); r.see("%02d".format(expected.dayOfMonth)); r.see("%02d".format(expected.monthValue)); r.enter()
                 r.until("Geburtsdatum nach „$keys“ falsch") { dao.profileNow()?.birthDay == expected.toEpochDay() }
                 delay(300)
             }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -280,11 +281,14 @@ fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
     val save = if (date != null) ({ onSave(date.toEpochDay()) }) else null
     val month = remember { FocusRequester() }
     val year = remember { FocusRequester() }
+    // Erst springen, wenn die Ziffer übernommen ist. Sonst schreibt das verlassene Feld seinen alten Wert zurück.
+    var jump by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(jump) { jump?.let { it.requestFocus(); jump = null } }
     fun wrong(v: String, max: Int) = if (v.length == 2 && v.toInt() !in 1..max) "1 bis $max" else null
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field("Tag", d, { d = digits(it, 2); if (datePartDone(it, 31)) month.requestFocus() },
+        Field("Tag", d, { d = digits(it, 2); if (datePartDone(it, 31)) jump = month },
             rememberAutoFocus().weight(1f).onFocusChanged { if (!it.isFocused) d = two(d) }, number = true, error = wrong(d, 31))
-        Field("Monat", m, { m = digits(it, 2); if (datePartDone(it, 12)) year.requestFocus() },
+        Field("Monat", m, { m = digits(it, 2); if (datePartDone(it, 12)) jump = year },
             Modifier.weight(1f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, error = wrong(m, 12))
         Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f).focusRequester(year), number = true, last = true, onDone = save)
     }
