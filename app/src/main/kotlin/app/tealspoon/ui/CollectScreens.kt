@@ -109,16 +109,16 @@ fun CollectScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) 
             { go("amounts/$id") }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = r.items.isNotEmpty(),
         )
     }
-    choose?.let { g -> StateSheet(g, { choose = null }) { choose = null; add(it) } }
+    choose?.let { g -> StateSheet(g, { choose = null }, recipe = true) { choose = null; add(it) } }
 }
 
 /** Dasselbe Lebensmittel wiegt gekocht anders als roh. Hier wählt man, wie gewogen wird. */
 @Composable
-fun StateSheet(g: BlsGroup, onClose: () -> Unit, onPick: (BlsFood) -> Unit) = Sheet(onClose) {
+fun StateSheet(g: BlsGroup, onClose: () -> Unit, recipe: Boolean = false, onPick: (BlsFood) -> Unit) = Sheet(onClose) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Heading(g.name, T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(4.dp)
-        Txt("Wie wiegst du es? Im Rezept passt meistens „${g.first.state}“.", T.body, C.Body)
+        Txt("Wie wiegst du es?" + if (recipe) " Im Rezept passt meistens „${g.first.state}“." else "", T.body, C.Body)
         Gap(12.dp)
         Rule(C.LineStrong)
         g.foods.forEach { f ->
