@@ -6,8 +6,6 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Für den Knopf „Herunterladen und installieren“. Android fragt vorher selbst noch einmal nach. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -45,7 +43,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Gibt einzelne Dateien an andere Apps weiter: ein Rezept beim Teilen, eine neue Version an den Installer. -->
+        <!-- Gibt ein Rezept beim Teilen an die gewählte App weiter. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

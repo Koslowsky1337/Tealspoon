@@ -158,7 +158,7 @@ class DataTest {
 
     @Test fun releaseIsRead() {
         val u = Updates.parse(release, test = false)!!
-        assertEquals("1.1.40", u.version); assertEquals(40, u.code); assertEquals(listOf("Erstes", "Zweites"), u.news); assertEquals(20, u.size); assertEquals("cd", u.sha256)
+        assertEquals("1.1.40", u.version); assertEquals(40, u.code); assertEquals(listOf("Erstes", "Zweites"), u.news); assertEquals(20, u.size)
         assertEquals(30, Updates.parse(release, test = true)!!.size)
         assertNull("fremde Adresse", Updates.parse(release.replace("https://github.com/Koslowsky1337", "https://github.com/jemand"), false))
         assertNull("keine App dabei", Updates.parse(release.replace("Tealspoon.apk", "etwas.apk"), false))
@@ -170,7 +170,7 @@ class DataTest {
         val text = java.net.URL("https://api.github.com/repos/${Updates.REPO}/releases/latest").openStream().use { it.readBytes().decodeToString() }
         val u = Updates.parse(text, test = false)
         println("LIVE Update -> $u")
-        assertTrue("$u", u != null && u.code >= 35 && u.sha256?.length == 64 && u.size > 5_000_000)
+        assertTrue("$u", u != null && u.code >= 35 && u.size > 5_000_000)
     }
 
     /** Fragt die echte Schnittstelle ab. Läuft nur, wenn LIVE_API gesetzt ist. */

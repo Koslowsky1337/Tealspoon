@@ -1,6 +1,7 @@
 package app.tealspoon
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -47,7 +48,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.time.Period
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -135,8 +135,7 @@ data class SeriesUi(val busy: Boolean = false, val items: List<SeriesItem> = emp
 /** recipe null: Die Datei war kein Rezept. */
 class Incoming(val recipe: SharedRecipe?)
 
-/** progress läuft von 0 bis 1. file ist fertig geladen und geprüft. */
-data class UpdateUi(val found: Update? = null, val searching: Boolean = false, val progress: Float? = null, val file: File? = null, val message: String? = null)
+data class UpdateUi(val found: Update? = null, val searching: Boolean = false, val message: String? = null)
 
 data class CheckUi(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val message: String? = null)
 
@@ -558,13 +557,11 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
 
     val update = MutableStateFlow(UpdateUi())
     private val updateJson = Json { ignoreUnknownKeys = true }
-    private var loading: Job? = null
 
-    /** Was beim letzten Nachsehen gefunden wurde. Ist die App inzwischen neuer, wird aufgeräumt. */
+    /** Was beim letzten Nachsehen gefunden wurde. Ist die App inzwischen neuer, verschwindet der Hinweis. */
     private fun knownUpdate() {
         val u = prefs.updateFound?.let { runCatching { updateJson.decodeFromString<Update>(it) }.getOrNull() } ?: return
-        if (u.code > repo.updates.installed) update.value = UpdateUi(u, file = repo.updates.ready(u))
-        else { prefs.updateFound = null; repo.updates.clean() }
+        if (u.code > repo.updates.installed) update.value = UpdateUi(u) else prefs.updateFound = null
     }
 
     /** Beim Öffnen der App, höchstens einmal am Tag. Klappt es nicht, bleibt es still. */
@@ -574,42 +571,22 @@ class MainVm(app: Application, other: Repo?) : AndroidViewModel(app) {
 
     fun searchUpdate(quiet: Boolean = false) = viewModelScope.launch {
         val now = update.value
-        if (now.searching || now.progress != null) return@launch
+        if (now.searching) return@launch
         if (!quiet) update.value = now.copy(searching = true, message = null)
         val r = runCatching { repo.updates.latest() }.onFailure { DebugTools.log("Update-Suche: $it") }
         val u = r.getOrNull()
-        if (update.value.progress != null) return@launch
         if (u != null) {
             prefs.updateCheckedAt = System.currentTimeMillis()
             val newer = u.code > repo.updates.installed
             prefs.updateFound = if (newer) updateJson.encodeToString(u) else null
-            update.value = if (newer) UpdateUi(u, file = repo.updates.ready(u)) else UpdateUi(message = if (quiet) null else "Du hast die neueste Version.")
+            update.value = if (newer) UpdateUi(u) else UpdateUi(message = if (quiet) null else "Du hast die neueste Version.")
         } else update.value = now.copy(searching = false, message = if (quiet) null else "GitHub ist gerade nicht erreichbar. Versuche es später noch einmal.")
     }
 
-    /** Laden, prüfen und an Android übergeben. Ist die Datei schon da, geht es gleich weiter. */
-    fun loadUpdate(install: (File) -> Unit) {
+    /** Öffnet den Browser, der die Datei lädt. */
+    fun loadUpdate(from: Context) {
         val u = update.value.found ?: return
-        repo.updates.ready(u)?.let { update.value = UpdateUi(u, file = it); install(it); return }
-        if (update.value.progress != null) return
-        update.value = UpdateUi(u, progress = 0f)
-        loading = viewModelScope.launch {
-            try {
-                val f = repo.updates.download(u) { p -> update.value = update.value.copy(progress = p) }
-                update.value = UpdateUi(u, file = f)
-                install(f)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                DebugTools.log("Update laden: $e")
-                update.value = UpdateUi(u, message = "Das Herunterladen hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.")
-            }
-        }
-    }
-
-    fun stopLoading() {
-        loading?.cancel()
-        update.value = UpdateUi(update.value.found)
+        update.value = UpdateUi(u, message = if (repo.updates.download(from, u)) null else "Es ist kein Browser installiert. Lade die Datei auf einem anderen Gerät bei GitHub herunter.")
     }
 
     fun hideUpdate() { prefs.updateHiddenUntil = System.currentTimeMillis() + 3 * DAY_MS }

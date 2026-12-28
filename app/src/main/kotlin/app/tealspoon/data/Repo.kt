@@ -32,7 +32,7 @@ data class Imported(val recipeId: Long, val newProducts: List<Long>)
 
 class Repo(
     private val context: Context, val db: AppDb, private val off: OpenFoodFacts, imageFolder: String = "images",
-    val prefs: Prefs = Prefs(context, if (imageFolder == "images") Prefs.DEVICE else imageFolder), val updates: Updates = Updates(context),
+    val prefs: Prefs = Prefs(context, if (imageFolder == "images") Prefs.DEVICE else imageFolder), val updates: Updates = Updates(),
 ) {
     val dao = db.dao()
     val bls = Bls(context)

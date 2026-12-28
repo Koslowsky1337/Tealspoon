@@ -108,7 +108,7 @@ object Looks {
         page("Sportkalender") { close(); r.tap("Sport"); r.see("Sporttag") }
         a.updates.next = Update("1.0.200", 200, listOf("Automatisches Backup in deine Cloud", "Rezepte an Familie und Freunde schicken"), "", 21_000_000)
         vm.searchUpdate()
-        page("Einstellungen", "Ort wählen", "Backup speichern", "Herunterladen und installieren", "4 Wochen", "Jetzt alle prüfen", "Lizenzen und Datenquellen") { r.tap("Einstellungen und Backup") }
+        page("Einstellungen", "Ort wählen", "Backup speichern", "Herunterladen", "4 Wochen", "Jetzt alle prüfen", "Lizenzen und Datenquellen") { r.tap("Einstellungen und Backup") }
         page("Backup, Ort wählen", "Weiter", "Abbrechen") { r.tap("Ort wählen") }
         close()
         page("Hilfe", "Rundgang starten") { r.back(); r.tap("Hilfe"); r.see("So geht's") }
@@ -119,7 +119,7 @@ object Looks {
         page("So wird gerechnet") { r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe") }
 
         home()
-        page("Hinweis auf neue Version", "Herunterladen und installieren", "Später") { r.see("Neue Version 1.0.200") }
+        page("Hinweis auf neue Version", "Herunterladen", "Später") { r.see("Neue Version 1.0.200") }
         vm.hideUpdate()
         page("Hinweis auf Backup", "Einrichten", "Später") {
             a.repo.dao.insert(DiaryEntry(day = today() - 20, meal = 0, name = "Alt", amount = 1.0, unit = "g", kcal = 1.0, protein = 0.0))

@@ -98,51 +98,6 @@ jobs:
           (cd screens && zip -q -r ../update.zip .)
           gh release upload screenshots update.zip --clobber
 
-  # Mit [echt] in der Commit-Nachricht: Die vorletzte veröffentlichte App holt sich über ihren eigenen Knopf die neueste stabile Version.
-  echt:
-    name: Echtes Update aus der App
-    if: ${{ contains(github.event.head_commit.message, '[echt]') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - name: Vorletzte Version laden
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          neu="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          alt="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("v1.")) | .tag_name' | sort -V | awk -v n="$neu" '$0 == n { exit } { v = $0 } END { print v }')"
-          echo "Von $alt auf $neu"
-          case "$alt" in v1.0.*|"") echo "::error::Vor $neu gibt es keine Version, die sich selbst aktualisieren kann."; exit 1;; esac
-          gh release download "$alt" --pattern Tealspoon.apk --output alt.apk
-      - name: Platz schaffen und KVM freigeben
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          UI_PKG: app.tealspoon
-          UI_ECHT: "1"
-        with:
-          api-level: 34
-          arch: x86_64
-          target: default
-          profile: pixel_6
-          disk-size: 3G
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 tools/ui_check.py alt.apk screens update_laden
-      - name: Screenshots ablegen
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -d screens ] || exit 0
-          (cd screens && zip -q -r ../echt.zip .)
-          gh release upload screenshots echt.zip --clobber
-
   ui:
     name: ${{ matrix.name }}
     needs: build

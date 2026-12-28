@@ -3,4 +3,4 @@
 - Was du oft isst, steht beim Eintragen oben, mit der letzten Menge
 - Schnelleintrag: nur Name und Kalorien
 - Rundgang, der alle Bereiche und Knöpfe erklärt
-- Neue Versionen lädst du ab jetzt direkt in der App
+- Neue Versionen meldet die App ab jetzt selbst, mit Knopf zum Herunterladen

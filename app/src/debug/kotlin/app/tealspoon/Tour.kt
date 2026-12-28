@@ -22,6 +22,7 @@ import app.tealspoon.data.Open
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
 import app.tealspoon.data.Update
+import app.tealspoon.data.Updates
 import app.tealspoon.ui.Guide
 import app.tealspoon.ui.Help
 import app.tealspoon.ui.WEEKDAYS
@@ -521,13 +522,11 @@ object Tour {
             val u = a.updates
             r.tap("Einstellungen"); r.tap("Nach Updates suchen"); r.see("Du hast die neueste Version.")
             u.offline = true; r.tap("Nach Updates suchen"); r.see("GitHub ist gerade nicht erreichbar"); u.offline = false
-            u.next = Update("1.0.200", 200, listOf("Erste Neuigkeit", "Zweite Neuigkeit"), "", 21_000_000)
+            val url = "https://github.com/${Updates.REPO}/releases/download/v1.0.200/Tealspoon.apk"
+            u.next = Update("1.0.200", 200, listOf("Erste Neuigkeit", "Zweite Neuigkeit"), url, 21_000_000)
             r.tap("Nach Updates suchen"); r.see("Neue Version 1.0.200"); r.see("Zweite Neuigkeit"); r.back()
             r.see("Neue Version 1.0.200"); r.see("21 MB"); r.tap("Später"); r.gone("Neue Version")
-            a.repo.prefs.updateHiddenUntil = 0; r.tap("Herunterladen und installieren"); r.see("Lädt, 40 % von 21 MB"); r.tap("Abbrechen"); r.see("Herunterladen und installieren")
-            u.broken = true; r.tap("Herunterladen und installieren"); r.see("Das Herunterladen hat nicht geklappt"); u.broken = false
-            r.tap("Herunterladen und installieren"); r.until("nicht an Android übergeben") { u.given != null }; r.see("erlaube es und tippe dann noch einmal"); u.given = null
-            r.tap("Installieren"); r.until("zweiter Versuch geht nicht") { u.given != null }
+            a.repo.prefs.updateHiddenUntil = 0; a.opened = null; r.tap("Herunterladen"); r.until("falsche Adresse: ${a.opened}") { a.opened == url }
             u.next = Update("1.0.5", 5, emptyList(), "", 1); vm.searchUpdate(); r.gone("Neue Version")
         }
         step("Automatisches Backup") {

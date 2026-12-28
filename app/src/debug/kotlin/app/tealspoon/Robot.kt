@@ -77,27 +77,13 @@ class Shelf : OpenFoodFacts(AGENT) {
     }
 }
 
-/** Update-Quelle ohne Internet. Installiert wird nichts, der Selbsttest sieht nur, was Android bekommen hätte. */
-class FakeUpdates(private val context: Context) : Updates(context) {
+/** Update-Quelle ohne Internet. */
+class FakeUpdates : Updates() {
     var next = Update("1.0.5", 5, emptyList(), "", 1)
     var offline = false
-    var broken = false
-    var given: File? = null
-    private var file: File? = null
     override val installed = 100
 
     override suspend fun latest(): Update = if (offline) throw IOException("offline") else next
-
-    override suspend fun download(u: Update, onProgress: (Float) -> Unit): File {
-        onProgress(.4f)
-        delay(1_200)
-        if (broken) throw IOException("abgebrochen")
-        return File(context.cacheDir, "selbsttest.apk").apply { writeBytes(ByteArray(8)) }.also { file = it }
-    }
-
-    override fun ready(u: Update) = file
-    override fun clean() { file?.delete(); file = null }
-    override fun install(from: Context, file: File) { given = file }
 }
 
 /** Andere Bildschirme, auf demselben Handy nachgestellt. */
@@ -128,7 +114,7 @@ class TourActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val db = Room.inMemoryDatabaseBuilder(applicationContext, AppDb::class.java).build()
-        updates = FakeUpdates(applicationContext)
+        updates = FakeUpdates()
         repo = Repo(applicationContext, db, shelf, "images-tour", updates = updates)
         repo.prefs.clear()
         vm = MainVm(application, repo)
@@ -168,7 +154,6 @@ class TourActivity : ComponentActivity() {
         vm.viewModelScope.cancel()
         File(filesDir, "images-tour").deleteRecursively()
         repo.prefs.clear()
-        updates.clean()
         ready = null
     }
 

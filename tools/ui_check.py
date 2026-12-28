@@ -694,46 +694,22 @@ def update():
 
 
 def update_laden():
-    """Die App findet die neueste stabile Version auf GitHub, lädt sie und gibt sie an Android weiter."""
+    """Die App findet die neueste stabile Version auf GitHub und gibt sie an den Browser weiter."""
     fresh(demo=False)
     tap("Überspringen")
     tap("Überspringen")
     see("Neue Version", wait=30)
     shot("1-hinweis")
-    tap("Herunterladen und installieren")
-    time.sleep(1)
-    shot("2-laedt")
-    # Android fragt beim ersten Mal, ob die App installieren darf. Die Erlaubnis gibt es hier über adb, danach der zweite Versuch.
-    end = time.time() + 120
-    while time.time() < end and "packageinstaller" not in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[-1][:300]:
-        time.sleep(1)
-    time.sleep(2)
-    shot("3-android-fragt")
-    adb("shell", "appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
-    back()
-    start()
-    tap("Installieren", wait=20)
-    time.sleep(4)
-    shot("4-installieren")
-    top = adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[-1][:300]
-    print("VORN", top.strip()[:200], flush=True)
-    if "packageinstaller" not in top:
-        raise Missing("Der Installer von Android öffnet sich nicht")
-    if os.environ.get("UI_ECHT") == "1":
-        old = re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
-        tap("Update" if find("Update", wait=6) else "Aktualisieren")
-        for _ in range(60):
-            now = re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
-            if now != old:
-                break
-            time.sleep(1)
-        print("VERSION", old, "->", now, flush=True)
-        shot("5-fertig")
-        if now == old:
-            raise Missing("Nicht aktualisiert")
-        start()
-        see("Tealspoon" if find("Willkommen", exact=False, wait=2) else "Heute")
-        shot("6-neue-version")
+    tap("Herunterladen")
+    time.sleep(5)
+    shot("2-browser")
+    top = adb("shell", "dumpsys", "activity", "activities")
+    opened = [l.strip() for l in top.splitlines() if "Intent {" in l and "dat=https://github.com" in l]
+    print("BROWSER", opened[:1], flush=True)
+    if not opened:
+        raise Missing("Der Browser öffnet sich nicht")
+    if "REQUEST_INSTALL_PACKAGES" in adb("shell", "dumpsys", "package", PKG):
+        raise Missing("Die App verlangt wieder die Berechtigung, Apps zu installieren")
 
 
 def rezept_datei():

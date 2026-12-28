@@ -161,8 +161,8 @@ object Help {
             "update", I.Clock, "Neue Versionen", "Die App aktuell halten",
             listOf(
                 "Einmal am Tag sieht die App nach, ob es eine neue Version gibt. Dann steht auf der Startseite ein Hinweis.",
-                "„Herunterladen und installieren“ erledigt den Rest. Deine Daten bleiben erhalten.",
-                "Beim ersten Mal fragt Android, ob Tealspoon Apps installieren darf. Erlaube es und geh zurück in die App.",
+                "„Herunterladen“ öffnet den Browser. Er lädt die Datei von GitHub.",
+                "Öffne die geladene Datei und tippe auf „Aktualisieren“. Deine Daten bleiben erhalten.",
             ),
             button = "Einstellungen öffnen", open = { _, go -> go("settings") },
         ),
