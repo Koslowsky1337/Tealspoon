@@ -166,5 +166,6 @@ private fun Done(vm: MainVm, body: BodyState) {
         PlanLabel(plan)
         if (!plan.adult) Hint("Die Formeln und Grenzwerte gelten für Erwachsene. Unter 18 Jahren zeigt die App deshalb kein Tagesziel.", warn = true)
     }
+    Hint("Das i oben auf der Startseite erklärt dir jeden Bereich.")
     MainButton("Los geht's", { vm.finishSetup() }, Modifier.fillMaxWidth())
 }

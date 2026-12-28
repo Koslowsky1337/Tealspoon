@@ -71,6 +71,7 @@ import app.tealspoon.ui.C
 import app.tealspoon.ui.CollectScreen
 import app.tealspoon.ui.Corner
 import app.tealspoon.ui.EditProductScreen
+import app.tealspoon.ui.HelpScreen
 import app.tealspoon.ui.I
 import app.tealspoon.ui.LicensesScreen
 import app.tealspoon.ui.NutrientScreen
@@ -204,6 +205,7 @@ private fun Routes(vm: MainVm, nav: NavHostController, go: (String) -> Unit, fro
             "pick/{target}/{a}/{b}",
             listOf(navArgument("target") { type = NavType.StringType }, navArgument("a") { type = NavType.LongType }, navArgument("b") { type = NavType.IntType }),
         ) { PickScreen(vm, it.arguments!!.getString("target")!!, it.arguments!!.getLong("a"), it.arguments!!.getInt("b"), back, go) }
+        composable("help?topic={topic}", listOf(navArgument("topic") { nullable = true; defaultValue = null })) { HelpScreen(vm, it.arguments?.getString("topic"), back, go) }
         composable("achievements") { AchievementsScreen(vm, back) }
         composable("settings") { SettingsScreen(vm, back, go) }
         composable("science") { ScienceScreen(vm, back) }

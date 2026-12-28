@@ -19,6 +19,7 @@ import app.tealspoon.core.Sex
 import app.tealspoon.data.Open
 import app.tealspoon.data.Source
 import app.tealspoon.data.SportAnswer
+import app.tealspoon.ui.Help
 import app.tealspoon.ui.WEEKDAYS
 import app.tealspoon.ui.fmt
 import java.io.File
@@ -414,6 +415,23 @@ object Tour {
             r.tap("Erfolge"); r.see("von ${Achievements.all.size}")
             r.until("keine Erfolge freigeschaltet") { dao.allUnlocked().size >= 8 }
         }
+        step("Hilfe") {
+            r.see("Hilfe"); r.tap("Hilfe"); r.see("So geht's")
+            Help.topics.forEach { x -> r.tap(x.title); r.see(x.points.last()); r.tap(x.title); r.gone(x.points.last()) }
+            // Jeder Knopf führt wirklich zu seiner Seite.
+            val goals = mapOf(
+                "today" to "kcal übrig", "plan" to "kcal geplant", "shopping" to "Alles Geplante", "week" to "Aktive Minuten", "products" to "Name oder Marke",
+                "recipes" to "Pro Portion", "body" to "Grundumsatz", "sport" to "Kein Sport", "backup" to "Backup speichern", "achievements" to "von ${Achievements.all.size}",
+            ) + if (camera) mapOf("scan" to "Barcode in den Rahmen") else emptyMap()
+            Help.topics.filter { it.button != null && it.key in goals }.forEach { x ->
+                r.tap(x.title); r.tap(x.button!!); r.gone(x.short); r.see(goals.getValue(x.key))
+                repeat(4) { if (!r.atHome()) r.back() }
+                vm.showToday(); r.tap("Hilfe")
+            }
+            // Von einer Seite aus ist das passende Thema schon offen.
+            r.back(); r.tap("Rezepte"); r.tap("Hilfe"); r.see("Tippe auf das Plus und gib einen Namen ein.")
+            r.back(); r.tap("Körper"); r.tap("Sport"); r.tap("Hilfe"); r.see("Bei „Später“ erinnert dich die App am Abend.")
+        }
         step("Einstellungen, Lizenzen, Quellen") {
             r.tap("Einstellungen"); r.tap("Lizenzen und Datenquellen"); r.see("Koslowsky"); r.tap("MIT License"); r.see("Permission is hereby granted")
             r.tap("Tabelle schließen"); r.tap("marktguru Deutschland GmbH"); r.until("Quelle öffnet sich nicht") { a.opened == "https://www.marktguru.de" }
@@ -439,7 +457,7 @@ object Tour {
             r.tap("Backup speichern"); r.see("Backup gespeichert."); if (title != "Tealspoon-Backup-${LocalDate.now()}.zip") throw RobotError("Dateiname $title")
             val before = dao.allDiary()
             a.answer = { Intent().setData(Uri.fromFile(table)) }
-            r.tap("Tagebuch als Tabelle (CSV)"); r.see("Tagebuch gespeichert."); if (table.readLines().size != before.size + 1) throw RobotError("Tabelle unvollständig")
+            r.tap("Tagebuch für Excel speichern"); r.see("Tagebuch gespeichert."); if (table.readLines().size != before.size + 1) throw RobotError("Tabelle unvollständig")
             a.answer = { Intent().setData(Uri.fromFile(wrong)) }
             r.tap("Backup einspielen"); r.tap("Datei wählen"); r.see("Diese Datei ist kein Tealspoon-Backup"); if (dao.allDiary() != before) throw RobotError("falsche Datei hat Daten verändert")
             before.take(20).forEach { dao.delete(it) }

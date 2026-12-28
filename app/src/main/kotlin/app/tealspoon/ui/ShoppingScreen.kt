@@ -65,7 +65,7 @@ fun ShoppingScreen(vm: MainVm, start: Int, back: () -> Unit, go: (String) -> Uni
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopLine("Einkaufsliste", back)
+        TopLine("Einkaufsliste", back) { RoundButton(I.Info, "Hilfe", { go("help?topic=shopping") }) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Chips { listOf("Nächste 7 Tage", "Nächste Woche", "Alles Geplante").forEachIndexed { i, l -> Chip(l, choice == i, { choice = i; copied = false }) } }
             if (items.isEmpty()) {

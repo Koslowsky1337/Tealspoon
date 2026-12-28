@@ -116,11 +116,11 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
                 LineButton("Angaben ändern", { go("body/0") }, Modifier.fillMaxWidth())
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Heading("Backup")
+                Heading("Backup und Tabelle")
                 Txt("Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu ein Backup, zum Beispiel in deiner Cloud.", T.body, C.Body)
                 MainButton("Backup speichern", { message = null; save.launch("Tealspoon-Backup-${LocalDate.now()}.zip") }, Modifier.fillMaxWidth())
                 LineButton("Backup einspielen", { message = null; restore = true }, Modifier.fillMaxWidth())
-                LineButton("Tagebuch als Tabelle (CSV)", { message = null; csv.launch("Tealspoon-Tagebuch-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), color = C.Outline)
+                LineButton("Tagebuch für Excel speichern", { message = null; csv.launch("Tealspoon-Tagebuch-${LocalDate.now()}.csv") }, Modifier.fillMaxWidth(), color = C.Outline)
                 message?.let { Hint(it) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -132,6 +132,7 @@ fun SettingsScreen(vm: MainVm, back: () -> Unit, go: (String) -> Unit) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Heading("Über Tealspoon")
+                LineButton("So geht's", { go("help") }, Modifier.fillMaxWidth())
                 LineButton("So wird gerechnet", { go("science") }, Modifier.fillMaxWidth(), color = C.Outline)
                 LineButton("Lizenzen und Datenquellen", { go("licenses") }, Modifier.fillMaxWidth(), color = C.Outline)
                 Txt("Tealspoon hilft beim Mitzählen und Lernen. Die App ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.", T.small, C.Soft)

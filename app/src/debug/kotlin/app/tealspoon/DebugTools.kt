@@ -149,9 +149,9 @@ object DebugTools {
         "Eigenes Foto" to "Produkt öffnen, Bildsymbol, aufnehmen oder aus der Galerie wählen.",
         "Angebote im Browser" to "Produkt öffnen, Angebote, Begriff antippen. Zurück führt wieder in die Auswahl.",
         "Erinnerung antippen" to "Unten auslösen und die App verlassen. Tippen öffnet die Sportfrage, „Nein“ antwortet direkt.",
-        "Einkaufsliste im Chat" to "Woche, Einkaufsliste, Liste teilen. An Notizen oder einen Chat schicken.",
+        "Einkaufsliste im Chat" to "Für morgen etwas eintragen, dann ganz unten Einkaufsliste, Liste teilen. An Notizen oder einen Chat schicken.",
         "Backup in deiner Cloud" to "Oben speichern und von dort wieder einspielen.",
-        "Tabelle in Excel" to "Oben als CSV speichern und öffnen. Umlaute und Kommas stimmen.",
+        "Tabelle in Excel" to "Oben auf dieser Seite „Tagebuch für Excel speichern“ und die Datei öffnen. Umlaute und Kommas stimmen.",
     )
 
     /** Meldet jede Prüfung einzeln, damit man sieht, woran gerade gearbeitet wird. */
@@ -293,7 +293,7 @@ fun DebugSection(vm: MainVm) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Testbereich")
-        Txt("Nur in der Test-App. Der Selbsttest bedient die App etwa drei Minuten lang selbst, mit Beispieldaten in einem eigenen Fenster. Zum Schluss stellt er kleine Bildschirme und große Schrift nach. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
+        Txt("Nur in der Test-App. Der Selbsttest bedient die App etwa fünf Minuten lang selbst, mit Beispieldaten in einem eigenen Fenster. Zum Schluss stellt er kleine Bildschirme und große Schrift nach. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
 
         val passed = checks.count { it.ok }
         // Nach dem Rundgang rollt das Ergebnis samt Teilen-Knopf von selbst ins Bild.

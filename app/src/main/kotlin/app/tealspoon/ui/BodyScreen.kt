@@ -76,7 +76,9 @@ fun BodyScreen(vm: MainVm, start: Int, go: (String) -> Unit) {
     val body by vm.body.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Heading("Körper", T.h1, modifier = Modifier.weight(1f))
+            Heading("Körper", T.h1, modifier = Modifier.weight(1f), fit = true)
+            RoundButton(I.Info, "Hilfe", { go(if (tab == 2) "help?topic=sport" else "help?topic=body") })
+            GapW(6.dp)
             RoundButton(I.Settings, "Einstellungen und Backup", { go("settings") })
         }
         Segments(listOf("Bedarf", "Gewicht", "Sport"), tab, { tab = it })

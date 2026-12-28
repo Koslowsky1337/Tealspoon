@@ -47,7 +47,7 @@ object Looks {
         vm.saveProfile { it.copy(confirmedAt = today() - 30) }
         delay(5_500)  // Der Hinweis auf neue Erfolge verschwindet.
 
-        page("Heute", "Stimmt noch", "Neues Gewicht", "Ja", "Nein", "Später", "Diesen Tag kopieren") { r.see("Stimmen deine Angaben noch?") }
+        page("Heute", "Stimmt noch", "Neues Gewicht", "Ja", "Nein", "Später", "Diesen Tag kopieren", "Einkaufsliste", "Hilfe") { r.see("Stimmen deine Angaben noch?") }
         page("Eintrag ändern", "Änderung speichern", "Eintrag löschen", "Nur geplant") { r.tap("Banane") }
         page("Tag kopieren", "Tage wählen") { close(); r.tap("Diesen Tag kopieren") }
         page("Sportart") { close(); r.tap("Ja"); r.see("Welche Sportart?") }
@@ -88,7 +88,11 @@ object Looks {
         page("Zielgewicht", "Speichern", "Kein Zielgewicht") { r.tap("Zielgewicht"); r.cursor("Zielgewicht") }
         page("Sportkalender") { close(); r.tap("Sport"); r.see("Sporttag") }
         page("Einstellungen", "Backup speichern", "4 Wochen", "Jetzt alle prüfen", "Lizenzen und Datenquellen") { r.tap("Einstellungen und Backup") }
-        page("Lizenzen") { r.tap("Lizenzen und Datenquellen"); r.see("Software und Schrift") }
+        page("Hilfe") { r.back(); r.tap("Hilfe"); r.see("So geht's") }
+        listOf("Einkaufsliste" to "Einkaufsliste öffnen", "Angebote" to null, "Backup und Tabelle" to "Einstellungen öffnen").forEach { (t, b) ->
+            page("Hilfe, $t") { r.tap(t); b?.let { r.reach(it) } }
+        }
+        page("Lizenzen") { r.back(); r.tap("Einstellungen und Backup"); r.tap("Lizenzen und Datenquellen"); r.see("Software und Schrift") }
         page("So wird gerechnet") { r.back(); r.tap("So wird gerechnet"); r.see("Gegenprobe") }
 
         problems.forEach { DebugTools.log("ENG $it") }

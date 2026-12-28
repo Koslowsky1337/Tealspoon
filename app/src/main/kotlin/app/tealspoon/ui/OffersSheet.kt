@@ -80,6 +80,8 @@ fun OffersSheet(name: String, product: Product?, onRemember: (Product, String) -
         }
         if (failed) { Gap(12.dp); Hint("Auf diesem Gerät ist kein Browser eingerichtet.", warn = true) }
         Gap(12.dp)
-        Txt("Übertragen wird nur der Suchbegriff." + if (product != null) " Deinen eigenen Begriff merkt sich die App für dieses Produkt." else "", T.small, C.Soft)
+        Hint("Stell dort einmal deinen Ort ein, über die Stecknadel oben rechts. Sonst passen die Angebote nicht zu deiner Gegend.")
+        Gap(12.dp)
+        Txt("Übertragen wird nur der Suchbegriff, nicht dein Standort." + if (product != null) " Deinen eigenen Begriff merkt sich die App für dieses Produkt." else "", T.small, C.Soft)
     }
 }

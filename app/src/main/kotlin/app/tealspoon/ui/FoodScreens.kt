@@ -140,7 +140,9 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Heading("Produkte", T.h1, modifier = Modifier.weight(1f))
+            Heading("Produkte", T.h1, modifier = Modifier.weight(1f), fit = true)
+            RoundButton(I.Info, "Hilfe", { go("help?topic=products") })
+            GapW(6.dp)
             RoundButton(I.Plus, "Produkt ohne Barcode hinzufügen", { go("pick/store/0/0") }, bg = C.Teal, fg = C.Ink)
         }
         Gap(12.dp)
@@ -441,7 +443,9 @@ fun RecipesScreen(vm: MainVm, go: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Heading("Rezepte", T.h1, modifier = Modifier.weight(1f))
+            Heading("Rezepte", T.h1, modifier = Modifier.weight(1f), fit = true)
+            RoundButton(I.Info, "Hilfe", { go("help?topic=recipes") })
+            GapW(6.dp)
             RoundButton(I.Plus, "Neues Rezept", { naming = true }, bg = C.Teal, fg = C.Ink)
         }
         Gap(12.dp)

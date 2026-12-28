@@ -138,8 +138,8 @@ fun FieldPair(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Un
 }
 
 @Composable
-fun Heading(text: String, style: TextStyle = T.h2, color: Color = C.Text, modifier: Modifier = Modifier) =
-    Txt(text, style, color, modifier.semantics { heading() })
+fun Heading(text: String, style: TextStyle = T.h2, color: Color = C.Text, modifier: Modifier = Modifier, fit: Boolean = false) =
+    Txt(text, style, color, modifier.semantics { heading() }, fit = fit)
 
 @Composable
 fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, bg: Color = C.Surface, fg: Color = C.Text, enabled: Boolean = true) {
@@ -154,7 +154,7 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 fun TopLine(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onBack != null) RoundButton(I.Back, "Zurück", onBack)
-        Heading(title, T.h1, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp))
+        Heading(title, T.h1, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp), fit = true)
         actions()
     }
 }

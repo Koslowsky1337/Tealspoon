@@ -116,9 +116,10 @@ fun TodayScreen(vm: MainVm, go: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.weight(1f).clip(Corner).clickable(onClickLabel = "Datum wählen") { picking = true }) {
-                Heading(when (view) { 0 -> dayTitle(day); 1 -> weekTitle(day); else -> date(day).format(monthName) }, T.h1)
+                Heading(when (view) { 0 -> dayTitle(day); 1 -> weekTitle(day); else -> date(day).format(monthName) }, T.h1, fit = true)
                 Txt(when (view) { 0 -> date(day).format(dayLong); 1 -> rangeText(range.first, range.last); else -> "${date(day).year}" }, T.body, C.Soft)
             }
+            RoundButton(I.Info, "Hilfe", { go("help") })
             RoundButton(I.Trophy, "Erfolge", { go("achievements") })
             RoundButton(I.Settings, "Einstellungen", { go("settings") })
         }
@@ -200,7 +201,9 @@ private fun DayView(vm: MainVm, day: Long, diary: List<DiaryEntry>, body: BodySt
     }
 
     if (entries.isNotEmpty()) LineButton("Diesen Tag kopieren", { copying = true }, Modifier.fillMaxWidth(), color = C.Outline)
-    if (future && planned.isNotEmpty()) LineButton("Einkaufsliste", { go("shopping/2") }, Modifier.fillMaxWidth())
+    // Auch heute erreichbar, sobald für die nächsten Tage etwas geplant ist.
+    if (if (future) planned.isNotEmpty() else day == today() && diary.any { it.planned && it.day in day..day + 6 })
+        LineButton("Einkaufsliste", { go(if (future) "shopping/2" else "shopping/0") }, Modifier.fillMaxWidth())
 
     val streak = Achievements.currentStreak(stats.diaryDays, today())
     if (day == today()) {
