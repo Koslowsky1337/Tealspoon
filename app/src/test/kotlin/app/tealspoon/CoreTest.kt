@@ -70,6 +70,52 @@ class DateInputTest {
         assertEquals("1/5/1990", all("1.5.1990"))
         assertEquals("28/1/", all("281"))
     }
+
+    /** Dieselbe Logik wie im Formular. Die Felder zeichnen sich zu beliebigen Zeitpunkten neu, und der Cursor springt beliebig spät. */
+    private fun typed(text: String, random: java.util.Random, start: Triple<String, String, String>): String {
+        var (d, m, y) = start
+        val seen = DateTyping()
+        var at = 0
+        var jump = 0
+        var monthBegun = false
+        var yearBegun = false
+        var shown = ""  // Der Cursor kam gerade an, der alte Inhalt ist markiert und wird ersetzt.
+        fun setMonth(p: DatePart) {
+            m = p.value
+            if (!p.done) return
+            if (p.rest.any { it.isDigit() } && (y.isEmpty() || jump != 0)) { y = seen.forYear(p.rest); yearBegun = true }
+            jump = 2
+        }
+        text.forEach { c ->
+            val now = shown + c
+            shown = now
+            when (at) {
+                0 -> {
+                    val p = seen.day(now)
+                    d = p.value
+                    if (p.done) {
+                        if (p.rest.isNotEmpty() && (m.isEmpty() || jump != 0)) { monthBegun = true; setMonth(seen.forMonth(p.rest)) }
+                        if (jump != 2) jump = 1
+                    }
+                }
+                1 -> setMonth(seen.month(now))
+                else -> { y = now.filter { it.isDigit() }.take(4); shown = y }
+            }
+            if (random.nextInt(3) == 0) shown = when (at) { 0 -> d; 1 -> m; else -> y }
+            if (jump != 0 && random.nextInt(3) == 0) { at = jump; shown = if (at == 1 && monthBegun) m else if (at == 2 && yearBegun) y else ""; jump = 0; monthBegun = false; yearBegun = false; seen.jumped() }
+        }
+        return "${d.toIntOrNull()}/${m.toIntOrNull()}/$y"
+    }
+
+    @Test fun digitsNeverGetLostOrSwapped() {
+        val random = java.util.Random(7)
+        repeat(40_000) {
+            val date = java.time.LocalDate.ofEpochDay((random.nextInt(40_000) - 23_000).toLong())
+            val text = date.format(java.time.format.DateTimeFormatter.ofPattern(if (random.nextInt(3) == 0) "d.M.yyyy" else "ddMMyyyy"))
+            val start = if (random.nextBoolean()) Triple("", "", "") else Triple("14", "05", "1990")
+            assertEquals(text, "${date.dayOfMonth}/${date.monthValue}/${date.year}", typed(text, random, start))
+        }
+    }
 }
 
 class ShoppingTest {

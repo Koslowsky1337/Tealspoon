@@ -179,7 +179,11 @@ object DebugTools {
             product = (r as? OffResult.Found)?.product
             ok(product?.nutrition != null, r.toString().take(80))
         }
-        check("Produktbild laden") { ok(product?.imageUrl?.let { api.image(it) } != null, "kein Bild") }
+        check("Produktbild laden") {
+            var found = false
+            for (i in 1..3) { found = product?.imageUrl?.let { api.image(it) } != null; if (found) break; delay(3_000) }
+            ok(found, "kein Bild")
+        }
         check("Barcode erkennen") { ok(readBarcode("4000540000108") == "4000540000108", "nicht erkannt") }
         check("Lebensmittelbilder") {
             val missing = FoodIcons.names.filter { FoodPictures.get(context, it) == null }
@@ -295,7 +299,7 @@ fun DebugSection(vm: MainVm) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Testbereich")
-        Txt("Nur in der Test-App. Der Selbsttest bedient die App etwa fünf Minuten lang selbst, mit Beispieldaten in einem eigenen Fenster. Zum Schluss stellt er kleine Bildschirme und große Schrift nach. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
+        Txt("Nur in der Test-App. Der Selbsttest bedient die App etwa sechs Minuten lang selbst, mit Beispieldaten in einem eigenen Fenster. Zum Schluss stellt er kleine Bildschirme und große Schrift nach. Deine Daten rührt er nicht an. Bitte solange nicht tippen.", T.body, C.Body)
 
         val passed = checks.count { it.ok }
         // Nach dem Rundgang rollt das Ergebnis samt Teilen-Knopf von selbst ins Bild.
