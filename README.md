@@ -12,15 +12,18 @@ Ernährungs-Tracker für Android. Produkte scannen, Rezepte zusammenstellen, Ess
 
 Beide Apps lassen sich nebeneinander installieren, jede hat ihre eigenen Daten. Mit einem Backup kommen die Daten von der einen in die andere.
 
-## Signaturschlüssel einrichten (einmalig, am besten am PC)
+## Signaturschlüssel einrichten (einmalig)
 
 Android nimmt ein Update nur an, wenn es mit demselben Schlüssel unterschrieben ist wie die installierte App.
 
-1. **Actions → Signaturschlüssel erzeugen → Run workflow**
-2. Den fertigen Lauf öffnen, unten **signaturschluessel** herunterladen und entpacken (nur einen Tag verfügbar).
-3. **Settings → Secrets and variables → Actions → New repository secret**: Name `SIGNATUR`, Inhalt der ganze Text aus `SIGNATUR.txt`.
-4. Den Download sicher aufbewahren, zum Beispiel im Passwortmanager. Geht der Schlüssel verloren, sind keine Updates mehr möglich, nur noch eine Neuinstallation. Nie ins Repo legen und niemandem schicken.
-5. **Actions → APK bauen → Run workflow**
+Dieses Repo ist öffentlich. Der Schlüssel entsteht deshalb auf dem eigenen Gerät und nicht über GitHub Actions, denn dort könnten andere den Download sehen.
+
+1. Seite zusammensetzen: `npm install node-forge@1.5.0`, dann `node tools/schluessel/bauen.mjs node_modules/node-forge/dist/forge.min.js Tealspoon-Schluessel.html`
+2. `Tealspoon-Schluessel.html` in Chrome öffnen, Schlüssel erzeugen und die Sicherung im Passwortmanager ablegen. Die Seite sendet nichts.
+3. **Settings → Secrets and variables → Actions → New repository secret**: Name `SIGNATUR`, Inhalt der kopierte Text.
+4. Beim nächsten Bau entsteht zusätzlich `Tealspoon.apk`.
+
+Geht der Schlüssel verloren, sind keine Updates mehr möglich, nur noch eine Neuinstallation. Nie ins Repo legen und niemandem schicken.
 
 ## Aufbau
 

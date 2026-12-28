@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Die Seite darf nichts laden und nichts senden. Der Schlüssel entsteht und bleibt auf diesem Gerät. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Tealspoon-Schlüssel</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08292B; color: #E9F7F2; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 20px 48px; display: grid; gap: 20px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0; }
+  h2 { font-size: 19px; line-height: 1.3; margin: 0 0 6px; }
+  p { margin: 0; color: #C6E2DB; }
+  section { background: #0F3A3B; border-radius: 6px; padding: 18px; display: grid; gap: 12px; }
+  button, .link { display: block; width: 100%; min-height: 52px; padding: 13px 14px; border-radius: 6px; border: 0; background: #35D6C1; color: #06302F; font: 600 17px/1.4 system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+  button:disabled { opacity: .45; }
+  .line { background: none; color: #35D6C1; border: 1.5px solid #35D6C1; }
+  :focus-visible { outline: 3px solid #E9F7F2; outline-offset: 2px; }
+  textarea { width: 100%; height: 92px; border-radius: 6px; border: 1px solid #5E9C93; background: #08292B; color: #A3C9C1; font: 13px/1.4 monospace; padding: 10px; word-break: break-all; }
+  code { font-size: 15px; background: #1A4A4A; padding: 1px 6px; border-radius: 4px; word-break: break-all; color: #E9F7F2; }
+  .label { background: #DDF4EA; color: #06302F; border-radius: 6px; padding: 16px 18px; }
+  .label p { color: #06302F; }
+  .warn { color: #FFC861; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Schlüssel für Tealspoon</h1>
+  <p>Mit diesem Schlüssel unterschreibt GitHub deine App, damit sich Updates installieren lassen. Er entsteht nur auf diesem Gerät, die Seite sendet nichts.</p>
+  <button id="go">Schlüssel erzeugen</button>
+  <p id="state" role="status"></p>
+
+  <div id="result" hidden style="display:grid;gap:20px">
+    <section>
+      <h2>1. Sicherung speichern</h2>
+      <p>Lege die Datei in deinen Passwortmanager oder an einen anderen sicheren Ort. Geht sie verloren, sind keine Updates mehr möglich.</p>
+      <button id="save">Sicherung speichern</button>
+    </section>
+    <section>
+      <h2>2. Bei GitHub eintragen</h2>
+      <p>Kopiere den Text und öffne GitHub. Dort kommt bei <strong>Name</strong> <code>SIGNATUR</code> hinein und bei <strong>Secret</strong> der kopierte Text. Dann auf „Add secret“ tippen.</p>
+      <button id="copy">Text kopieren</button>
+      <textarea id="text" readonly aria-label="Inhalt für das Secret SIGNATUR"></textarea>
+      <a class="link line" href="https://github.com/Koslowsky1337/Tealspoon/settings/secrets/actions/new" target="_blank" rel="noopener">GitHub öffnen</a>
+    </section>
+    <div class="label">
+      <h2>3. Bescheid geben</h2>
+      <p>Diesen Fingerabdruck darfst du verschicken. Damit lässt sich prüfen, ob die fertige App den richtigen Schlüssel trägt. Er verrät nichts über den Schlüssel.</p>
+      <p style="margin-top:8px;word-break:break-all;font-family:monospace;font-size:14px" id="print"></p>
+    </div>
+    <p class="warn">Den Text aus Schritt 2 und die Sicherung niemandem schicken, auch nicht in einen Chat. Schließe die Seite erst, wenn beides erledigt ist.</p>
+  </div>
+</main>
+<script>/*FORGE*/</script>
+<script>
+/** Erzeugt Schlüssel, Zertifikat und Passwort. Ergebnis: Passwort und PKCS12-Datei in einer Zeile, dazu der Fingerabdruck des Zertifikats. */
+async function tealspoonSchluessel() {
+  const f = globalThis.forge, subtle = globalThis.crypto && globalThis.crypto.subtle;
+  const random = n => { const a = new Uint8Array(n); globalThis.crypto.getRandomValues(a); return a; };
+  const hex = a => Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  let key;
+  if (subtle) {
+    const pair = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const der = new Uint8Array(await subtle.exportKey('pkcs8', pair.privateKey));
+    key = f.pki.privateKeyFromAsn1(f.asn1.fromDer(Array.from(der, b => String.fromCharCode(b)).join('')));
+  } else {
+    // Ältere Browser: langsamer, in kleinen Schritten, damit die Seite nicht einfriert.
+    const state = f.pki.rsa.createKeyPairGenerationState(3072, 0x10001);
+    while (!f.pki.rsa.stepKeyPairGenerationState(state, 200)) await new Promise(r => setTimeout(r, 1));
+    key = state.keys.privateKey;
+  }
+  const cert = f.pki.createCertificate();
+  cert.publicKey = f.pki.setRsaPublicKey(key.n, key.e);
+  const serial = random(8); serial[0] = (serial[0] & 0x7f) || 1;
+  cert.serialNumber = hex(serial);
+  cert.validity.notBefore = new Date(Date.now() - 864e5);
+  cert.validity.notAfter = new Date(Date.now() + 20000 * 864e5);
+  const name = [{ name: 'commonName', value: 'Tealspoon' }];
+  cert.setSubject(name); cert.setIssuer(name);
+  cert.sign(key, f.md.sha256.create());
+  const password = hex(random(24));
+  const p12 = f.asn1.toDer(f.pkcs12.toPkcs12Asn1(key, [cert], password, { algorithm: 'aes256', count: 10000, friendlyName: 'tealspoon' })).getBytes();
+  // Gegenprobe: Lässt sich die Datei mit dem Passwort wieder öffnen, und steckt derselbe Schlüssel darin?
+  const again = f.pkcs12.pkcs12FromAsn1(f.asn1.fromDer(p12), password).getBags({ bagType: f.pki.oids.pkcs8ShroudedKeyBag })[f.pki.oids.pkcs8ShroudedKeyBag][0];
+  if (again.key.n.compareTo(key.n) !== 0) throw new Error('Gegenprobe fehlgeschlagen');
+  const md = f.md.sha256.create(); md.update(f.asn1.toDer(f.pki.certificateToAsn1(cert)).getBytes());
+  return { signatur: password + ':' + f.util.encode64(p12), fingerabdruck: md.digest().toHex() };
+}
+</script>
+<script>
+(() => {
+  if (!globalThis.document) return;
+  const $ = id => document.getElementById(id);
+  let made = null, saved = false, copied = false;
+  $('go').onclick = async () => {
+    $('go').disabled = true;
+    $('state').textContent = 'Der Schlüssel entsteht. Das kann bis zu einer Minute dauern.';
+    await new Promise(r => setTimeout(r, 60));
+    try {
+      made = await tealspoonSchluessel();
+      $('text').value = made.signatur;
+      $('print').textContent = made.fingerabdruck;
+      $('result').hidden = false;
+      $('go').hidden = true;
+      $('state').textContent = 'Fertig. Jetzt die drei Schritte darunter.';
+    } catch (e) {
+      $('go').disabled = false;
+      $('state').textContent = 'Das hat nicht geklappt. Öffne die Datei bitte in Chrome und versuche es noch einmal. (' + e.message + ')';
+    }
+  };
+  $('copy').onclick = async () => {
+    const t = $('text');
+    let ok = false;
+    try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) { t.focus(); t.select(); ok = document.execCommand('copy'); }
+    copied = copied || ok;
+    $('copy').textContent = ok ? 'Kopiert' : 'Bitte den Text im Feld markieren und kopieren';
+  };
+  $('save').onclick = () => {
+    const text = 'Tealspoon-Signaturschlüssel, erstellt am ' + new Date().toLocaleDateString('de-DE') + '\r\nGeheim halten und sicher aufbewahren. Ohne ihn sind keine Updates mehr möglich.\r\nFingerabdruck: ' + made.fingerabdruck + '\r\n\r\nInhalt für das GitHub Secret SIGNATUR:\r\n' + made.signatur + '\r\n';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = 'Tealspoon-Schluessel.txt';
+    a.click();
+    saved = true;
+    $('save').textContent = 'Gespeichert, noch einmal speichern';
+  };
+  addEventListener('beforeunload', e => { if (made && !(saved && copied)) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>

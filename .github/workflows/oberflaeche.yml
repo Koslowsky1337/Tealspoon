@@ -51,7 +51,10 @@ jobs:
           TEALSPOON_PROBE: "1"
         run: |
           set -eo pipefail
-          tools/neuer_schluessel.sh "$RUNNER_TEMP/probe"
+          mkdir -p "$RUNNER_TEMP/probe"
+          npm install --silent --prefix "$RUNNER_TEMP/probe" node-forge@1.5.0
+          node tools/schluessel/bauen.mjs "$RUNNER_TEMP/probe/node_modules/node-forge/dist/forge.min.js" "$RUNNER_TEMP/probe/seite.html"
+          node tools/schluessel/bauen.mjs --probe "$RUNNER_TEMP/probe/seite.html" "$RUNNER_TEMP/probe/SIGNATUR.txt"
           SIGNATUR="$(cat "$RUNNER_TEMP/probe/SIGNATUR.txt")"
           . tools/signatur.sh
           for n in 1 2; do
