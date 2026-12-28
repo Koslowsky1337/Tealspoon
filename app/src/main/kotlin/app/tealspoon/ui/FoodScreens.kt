@@ -568,7 +568,7 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopLine("", back) {
-            if (r.items.isNotEmpty()) RoundButton(I.Out, "Rezept teilen", { sharing = true })
+            if (r.items.isNotEmpty()) RoundButton(I.Share, "Rezept teilen", { sharing = true })
             RoundButton(I.Edit, "Umbenennen", { naming = true })
             RoundButton(I.Trash, "Rezept löschen", { deleting = true })
         }

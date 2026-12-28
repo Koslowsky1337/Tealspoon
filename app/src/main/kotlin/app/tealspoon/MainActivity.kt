@@ -103,6 +103,7 @@ import app.tealspoon.ui.Txt
 import app.tealspoon.ui.spot
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private val vm: MainVm by viewModels()
@@ -276,6 +277,7 @@ private fun NewAchievement(vm: MainVm, modifier: Modifier, open: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         vm.newAchievements.collect { list ->
+            vm.guide.first { it == null }  // Erst den Rundgang in Ruhe zu Ende führen.
             shown = list
             visible = true
             delay(4_500)

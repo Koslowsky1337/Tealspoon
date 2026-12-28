@@ -86,7 +86,7 @@ object Looks {
         home()
         page("Rezepte") { r.tap("Rezepte"); r.see("Linsen-Bolognese") }
         page("Rezept", "Eintragen", "Gewicht nach dem Kochen", "Zutaten hinzufügen", "Eine Portion mehr") { r.tap("Linsen-Bolognese"); r.see("Zubereitung") }
-        page("Rezept teilen", "An Tealspoon schicken", "Als Text schicken") { r.tap("Rezept teilen") }
+        page("Rezept teilen", "Als Rezeptdatei schicken", "Als Text schicken") { r.tap("Rezept teilen") }
         page("Rezept ansehen", "Rezept übernehmen") {
             close()
             val x = vm.recipes.value.first { it.recipe.name == "Linsen-Bolognese" }

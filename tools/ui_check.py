@@ -393,7 +393,7 @@ def testbereich():
     # Während des Rundgangs nicht mit uiautomator dazwischenfunken, das Ergebnis steht im Protokoll.
     lines = []
     pages = []
-    end = time.time() + 900
+    end = time.time() + 1300
     while time.time() < end:
         time.sleep(.3 if pictures else 4)
         log = adb("logcat", "-d", "-s", "Tealspoon")
@@ -505,6 +505,7 @@ def quellen():
     fresh(demo=True)
     tap("Körper", last=True)
     tap("Einstellungen und Backup")
+    reach("So wird gerechnet")
     tap("So wird gerechnet")
     see("Grundumsatz ohne Körperfettanteil")
     shot("1-quellen")
@@ -764,7 +765,7 @@ def rezept_datei():
             raise Missing(f"{action} nicht angemeldet")
     tap("Rezept teilen")
     shot("4-teilen")
-    tap("An Tealspoon schicken")
+    tap("Als Rezeptdatei schicken")
     time.sleep(3)
     shot("5-auswahl")
 

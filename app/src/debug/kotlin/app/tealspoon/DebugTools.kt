@@ -146,7 +146,7 @@ object DebugTools {
 
     val MANUAL = listOf(
         "Automatisches Backup in der Cloud" to "Oben auf dieser Seite „Ort wählen“ und Google Drive nehmen. Danach „Jetzt sichern“: Steht dort „Gesichert.“, und ist die Datei in Google Drive aktuell?",
-        "Rezept im Chat" to "Rezept öffnen, oben teilen, „An Tealspoon schicken“. Die Datei im Chat antippen: Bietet Tealspoon das Rezept zum Übernehmen an?",
+        "Rezept im Chat" to "Rezept öffnen, oben teilen, „Als Rezeptdatei schicken“. Die Datei im Chat antippen: Bietet Tealspoon das Rezept zum Übernehmen an?",
         "Neue Version installieren" to "Sobald oben eine neue Version steht: herunterladen und installieren. Sind danach alle Daten noch da?",
         "Packungen mit der Kamera" to "Rezepte, Plus, „Nacheinander scannen“: drei Packungen hintereinander. Springt die Kamera schnell genug weiter?",
         "Eigenes Foto" to "Produkt öffnen, Bildsymbol, aufnehmen oder aus der Galerie wählen.",

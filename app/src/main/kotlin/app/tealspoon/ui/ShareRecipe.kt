@@ -59,7 +59,7 @@ fun ShareSheet(vm: MainVm, r: RecipeWithItems, onClose: () -> Unit) {
     Sheet(onClose) {
         Heading("Rezept teilen", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(14.dp)
-        MainButton("An Tealspoon schicken", {
+        MainButton("Als Rezeptdatei schicken", {
             scope.launch {
                 val uri = FileProvider.getUriForFile(context, Updates.FILES, vm.recipeFile(r))
                 send(
@@ -99,7 +99,7 @@ fun IncomingRecipe(vm: MainVm, go: (String) -> Unit) {
     else Sheet(::close) {
         Heading("Kein Rezept gefunden", T.h1.copy(fontSize = T.mid.fontSize, lineHeight = T.mid.lineHeight))
         Gap(8.dp)
-        Txt("In dieser Datei steckt kein Rezept aus Tealspoon. Bitte die Person, es noch einmal über „Rezept teilen“ und „An Tealspoon schicken“ zu senden.", T.body, C.Body)
+        Txt("In dieser Datei steckt kein Rezept aus Tealspoon. Bitte die Person, es noch einmal über „Rezept teilen“ und „Als Rezeptdatei schicken“ zu senden.", T.body, C.Body)
         Gap(18.dp)
         MainButton("Schließen", ::close, Modifier.fillMaxWidth())
     }

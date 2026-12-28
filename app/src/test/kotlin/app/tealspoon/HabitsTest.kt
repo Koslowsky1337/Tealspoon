@@ -58,6 +58,6 @@ class HabitsTest {
         assertEquals("Nextcloud", BackupRule.cloud("org.nextcloud.documents"))
         assertNull(BackupRule.cloud("com.android.externalstorage.documents"))
         assertNull(BackupRule.cloud("com.android.providers.downloads.documents"))
-        assertNull(BackupRule.cloud(null))
+        assertNull(BackupRule.cloud(null)); assertNull(BackupRule.cloud(""))
     }
 }

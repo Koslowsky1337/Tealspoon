@@ -25,6 +25,8 @@ class Prefs(context: Context, name: String) {
     var backupUri by text()
     var backupHash by text()
     var backupFailedAt by number()
+    /** So groß muss die Datei im Ziel noch werden. 0: ist angekommen. */
+    var backupWaiting by number()
 
     /** 1: Der Rundgang nach der Einrichtung steht noch aus. */
     var guide by number()

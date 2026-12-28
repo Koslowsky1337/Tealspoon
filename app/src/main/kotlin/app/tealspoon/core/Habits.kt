@@ -41,7 +41,7 @@ object BackupRule {
 
     /** Wo liegt die gewählte Datei? null heißt: nur auf dem Handy selbst. */
     fun cloud(authority: String?): String? = when {
-        authority == null || authority.startsWith("com.android.") || authority.startsWith("com.google.android.documentsui") -> null
+        authority.isNullOrEmpty() || authority.startsWith("com.android.") || authority.startsWith("com.google.android.documentsui") -> null
         "google.android.apps.docs" in authority -> "Google Drive"
         "skydrive" in authority || "onedrive" in authority -> "OneDrive"
         "nextcloud" in authority || "owncloud" in authority -> "Nextcloud"

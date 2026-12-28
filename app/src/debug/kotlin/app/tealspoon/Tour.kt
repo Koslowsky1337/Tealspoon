@@ -80,8 +80,8 @@ object Tour {
                     "ok ${(System.currentTimeMillis() - start) / 100 / 10.0} s$skipped"
                 } finally {
                     a.shelf.offline = false; a.shelf.busy = false; a.answer = null
-                    repeat(6) { if (!vm.setup.value && !r.atHome()) r.back() }
-                    vm.showToday()
+                    repeat(6) { if (!vm.setup.value && vm.guide.value == null && !r.atHome()) r.back() }
+                    if (vm.guide.value == null) vm.showToday()
                     delay(200)
                 }
             }
@@ -156,7 +156,8 @@ object Tour {
             r.tap("Produkte"); r.write("Name oder Marke", "birne"); r.tap(pear.name, part = true); r.tap("Eintragen"); r.see("${fmt(pear.nutrition.kcal * 1.8)} kcal"); r.tap("Tabelle schließen")
             // Und den Döner von vorhin gibt es mit einem Tipp noch einmal.
             dao.insert(dao.allDiary().first { it.name == "Döner" }.copy(id = 0, day = t - 4))
-            vm.showToday(); r.back(); r.tap("Mittagessen"); r.tap("Döner"); r.see("Schnelleintrag"); r.tap("Eintragen")
+            repeat(4) { if (!r.atHome()) r.back() }
+            r.tap("Mittagessen"); r.tap("Döner"); r.see("Schnelleintrag"); r.tap("Eintragen")
             r.until("Schnelleintrag nicht wiederholt") { dao.allDiary().count { it.day == t && it.name == "Döner" && it.kcal == 700.0 } == 2 }
             dao.allDiary().filter { it.productId == id || it.quick }.forEach { dao.delete(it) }
         }
@@ -259,7 +260,7 @@ object Tour {
             val before = dao.allProducts().size
             r.tap("Rezepte"); r.tap("Linsen-Bolognese"); r.tap("Rezept teilen"); r.tap("Als Text schicken")
             r.until("Text falsch: ${a.shared}") { a.shared?.let { it.startsWith("Linsen-Bolognese\nFür 4 Portionen, pro Portion ") && "- Rote Linsen, 250 g" in it && "\n1. " in it } == true }
-            r.tap("Rezept teilen"); r.tap("An Tealspoon schicken"); r.until("keine Datei geteilt") { a.sharedFile != null }
+            r.tap("Rezept teilen"); r.tap("Als Rezeptdatei schicken"); r.until("keine Datei geteilt") { a.sharedFile != null }
             val file = a.sharedFile!!
             if (file.lastPathSegment != "Rezept Linsen-Bolognese.json") throw RobotError("Dateiname ${file.lastPathSegment}")
             // Zurück an uns selbst: Alle Zutaten sind schon da und dürfen nicht doppelt entstehen.
@@ -595,6 +596,6 @@ object Tour {
             a.answer = { Intent().setData(Uri.fromFile(file)) }; r.tap("Backup einspielen"); r.until("Einrichtung noch offen") { !vm.setup.value }
             listOf(file, table, wrong).forEach { it.delete() }
         }
-        step("Einrichtung überspringen") { vm.setup.value = true; r.tap("Überspringen"); r.see("kcal übrig") }
+        step("Einrichtung überspringen") { vm.setup.value = true; r.see("Willkommen bei Tealspoon"); r.tap("Überspringen"); r.see("Kleiner Rundgang"); r.tap("Überspringen"); r.see("kcal übrig") }
     }
 }

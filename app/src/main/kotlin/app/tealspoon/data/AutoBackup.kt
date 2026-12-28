@@ -13,10 +13,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.tealspoon.DebugTools
 import app.tealspoon.TealspoonApp
+import app.tealspoon.core.BackupRule
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -47,6 +49,7 @@ class AutoBackup(private val context: Context, private val repo: Repo) {
         prefs.backupUri = null
         prefs.backupHash = null
         prefs.backupFailedAt = 0
+        prefs.backupWaiting = 0
     }
 
     private fun release(uri: Uri) = runCatching { context.contentResolver.releasePersistableUriPermission(uri, access) }
@@ -54,15 +57,39 @@ class AutoBackup(private val context: Context, private val repo: Repo) {
     /** Sichert, wenn sich seit dem letzten Mal etwas geändert hat. force: auf jeden Fall. */
     suspend fun run(force: Boolean = false): Boolean = prefs.backupUri?.let { write(Uri.parse(it), force) } ?: true
 
+    /**
+     * Liest nach, ob alles angekommen ist. Eine Cloud zeigt nach dem Schreiben manchmal noch kurz die alte Datei.
+     * Dann gilt das Backup erst einmal als gespeichert, und beim nächsten Mal wird noch einmal nachgesehen.
+     */
+    private suspend fun confirm(uri: Uri, expected: Long) {
+        var there = size(uri)
+        repeat(3) { if (there != null && there != expected) { delay(1_500); there = size(uri) } }
+        if (there == null || there == expected) { prefs.backupWaiting = 0; return }
+        DebugTools.log("Automatisches Backup: im Ziel stehen $there statt $expected Bytes")
+        val again = prefs.backupWaiting > 0 && System.currentTimeMillis() - prefs.backupAt > DAY_MS / 2
+        if (again || BackupRule.cloud(uri.authority) == null) throw IOException("Die Datei ist nicht vollständig angekommen")
+        prefs.backupWaiting = expected
+    }
+
+    private fun size(uri: Uri): Long? = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(64 * 1024)
+            var n = 0L
+            while (true) { val r = input.read(buffer); if (r < 0) break; n += r }
+            n
+        }
+    }.getOrNull()
+
     private suspend fun write(uri: Uri, force: Boolean): Boolean = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "auto-backup.zip")
         try {
             // Erst hier fertig schreiben, dann kopieren. So steht im Ziel nie ein halbes Backup, weil beim Packen etwas schiefging.
             val hash = file.outputStream().use { Backup(repo).write(it) }
-            if (!force && hash == prefs.backupHash) return@withContext true
+            val waiting = prefs.backupWaiting
+            if (waiting > 0 && size(uri) == waiting) prefs.backupWaiting = 0
+            if (!force && hash == prefs.backupHash && prefs.backupWaiting == 0L) return@withContext true
             context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            val there = runCatching { context.contentResolver.openInputStream(uri)?.use { i -> val b = ByteArray(65536); var n = 0L; while (true) { val r = i.read(b); if (r < 0) break; n += r }; n } }.getOrNull()
-            if (there != null && there != file.length()) throw IOException("Im Ziel stehen $there statt ${file.length()} Bytes")
+            confirm(uri, file.length())
             prefs.backupHash = hash
             prefs.backupAt = System.currentTimeMillis()
             prefs.backupFailedAt = 0

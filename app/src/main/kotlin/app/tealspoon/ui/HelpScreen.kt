@@ -116,10 +116,10 @@ object Help {
             button = "Rezepte öffnen", open = { _, go -> go("recipes") },
         ),
         HelpTopic(
-            "share", I.Out, "Rezepte teilen", "Mit Familie und Freunden",
+            "share", I.Share, "Rezepte teilen", "Mit Familie und Freunden",
             listOf(
                 "Öffne ein Rezept und tippe oben auf „Rezept teilen“.",
-                "Wähle „An Tealspoon schicken“ und dann den Chat.",
+                "Wähle „Als Rezeptdatei schicken“ und dann den Chat.",
                 "Wer die Datei bekommt, tippt sie an und übernimmt das Rezept mit allen Zutaten.",
             ),
             ordered = true, note = "Öffnet sich die Datei nicht, speichere sie und tippe unter „Rezepte“ ganz unten auf „Rezept aus Datei übernehmen“.",

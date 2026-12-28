@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,11 +45,13 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tealspoon.MainVm
@@ -60,6 +63,8 @@ import kotlinx.coroutines.delay
 class Spots {
     var active by mutableStateOf<String?>(null)
     var at by mutableStateOf<Pair<String, Rect>?>(null)
+    /** Höhe der Erklärung. So viel Platz soll unter der Stelle frei bleiben. */
+    var card by mutableIntStateOf(0)
 }
 
 val LocalSpots = staticCompositionLocalOf { Spots() }
@@ -70,9 +75,13 @@ fun Modifier.spot(key: String): Modifier {
     val spots = LocalSpots.current
     if (spots.active != key) return this
     val view = remember { BringIntoViewRequester() }
-    LaunchedEffect(Unit) { delay(80); view.bringIntoView() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(spots.card, size) {
+        delay(80)
+        if (size != IntSize.Zero) view.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + spots.card * 1.1f))
+    }
     DisposableEffect(Unit) { onDispose { if (spots.at?.first == key) spots.at = null } }
-    return bringIntoViewRequester(view).onGloballyPositioned { spots.at = key to it.boundsInRoot() }
+    return bringIntoViewRequester(view).onGloballyPositioned { size = it.size; spots.at = key to it.boundsInRoot() }
 }
 
 /** Ein Halt im Rundgang. [route] ist die Seite, [spot] die hervorgehobene Stelle darauf. */
@@ -137,10 +146,10 @@ fun GuideOverlay(vm: MainVm, spots: Spots, at: Int, route: String, go: (String) 
         if (frame != null) with(LocalDensity.current) {
             Box(Modifier.offset { IntOffset(frame.left.roundToInt(), frame.top.roundToInt()) }.size(frame.width.toDp(), frame.height.toDp()).border(2.dp, C.Teal, RoundedCornerShape(8.dp)).testTag(Guide.FRAME))
         }
-        val top = hole != null && hole.center.y > constraints.maxHeight / 2f
+        val top = hole != null && hole.top > constraints.maxHeight - hole.bottom
         val room = maxHeight
         LabelCard(
-            Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).widthIn(max = 480.dp).heightIn(max = room * .7f).testTag(Guide.CARD),
+            Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).widthIn(max = 480.dp).heightIn(max = room * .7f).testTag(Guide.CARD).onSizeChanged { spots.card = it.height },
         ) {
             key(n) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -175,7 +175,7 @@ class Repo(
         }
         // Bei Grundzutaten zählen die Werte aus der eigenen Datenbank, nicht die aus der Datei.
         i.blsCode?.let { bls.byCode(it) }?.let { return productFromBls(it) }
-        dao.allProducts().firstOrNull { it.source == Source.OWN && it.name == i.name && it.brand == i.brand && it.unit == i.unit && !it.nutrition.differsFrom(i.nutrition) }?.let { p ->
+        dao.allProducts().firstOrNull { it.name == i.name && it.brand == i.brand && it.unit == i.unit && !it.nutrition.differsFrom(i.nutrition) }?.let { p ->
             if (p.archived) dao.update(p.copy(archived = false))
             return p.id
         }

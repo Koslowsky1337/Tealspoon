@@ -141,7 +141,7 @@ class DataTest {
             file(good.replace("100", "-1")), file(good.replace("100", "5000")), file(good.replace(":5,", ":-5,")), file(good.replace("\"protein\":1", "\"protein\":101")), file(List(101) { good }.joinToString(",")),
         )) assertNull(bad.take(60), RecipeFile.read(bad))
         // Fremde Adressen, falsche Barcodes und unbekannte Quellen fallen heraus, das Rezept bleibt brauchbar.
-        val x = RecipeFile.read(file("""{"amount":5,"name":"Y\\n Z","unit":"kg","source":"OFF","barcode":"4000540000109","imageUrl":"https://boese.example/openfoodfacts.org/a.jpg","nutrition":{"kcal":100,"protein":1}}"""))!!.items.single()
+        val x = RecipeFile.read(file("""{"amount":5,"name":"Y\n Z","unit":"kg","source":"OFF","barcode":"4000540000109","imageUrl":"https://boese.example/openfoodfacts.org/a.jpg","nutrition":{"kcal":100,"protein":1}}"""))!!.items.single()
         assertEquals("Y Z", x.name); assertEquals("g", x.unit); assertNull(x.barcode); assertNull(x.imageUrl); assertEquals(Source.OWN, x.source)
     }
 
@@ -152,7 +152,7 @@ class DataTest {
 
     // ---------- Neue Versionen ----------
 
-    private val release = """{"tag_name":"v1.1.40","prerelease":false,"body":"Neu:\\r\\n- Erstes\\r\\n- **Zweites**\\r\\n\\r\\nAutomatisch gebaut.","assets":[
+    private val release = """{"tag_name":"v1.1.40","prerelease":false,"body":"Neu:\r\n- Erstes\r\n- **Zweites**\r\n\r\nAutomatisch gebaut.","assets":[
         {"name":"Tealspoon-Test.apk","size":30,"digest":"sha256:ab","browser_download_url":"https://github.com/Koslowsky1337/Tealspoon/releases/download/v1.1.40/Tealspoon-Test.apk"},
         {"name":"Tealspoon.apk","size":20,"digest":"sha256:cd","browser_download_url":"https://github.com/Koslowsky1337/Tealspoon/releases/download/v1.1.40/Tealspoon.apk"}]}"""
 
