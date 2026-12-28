@@ -56,7 +56,10 @@ class Backup(private val repo: Repo) {
         }
     }
 
-    /** Ersetzt alle Daten. Erst wird die Datei vollständig gelesen, dann in einem Schritt getauscht. */
+    /**
+     * Ersetzt alle Daten. Erst wird die Datei vollständig gelesen, dann läuft Löschen und Einfügen in einem Schritt.
+     * Geht dabei etwas schief, bleibt alles, wie es war. Und nichts anderes kann dazwischen schreiben, zum Beispiel ein neuer Erfolg.
+     */
     suspend fun read(input: InputStream): Boolean = withContext(Dispatchers.IO) {
         var data: BackupData? = null
         val images = mutableMapOf<String, ByteArray>()
@@ -72,8 +75,17 @@ class Backup(private val repo: Repo) {
         }
         val d = data ?: return@withContext false
         if (d.format != 1) return@withContext false
-        repo.db.clearAllTables()
         repo.db.withTransaction {
+            dao.clearProducts()
+            dao.clearRecipes()
+            dao.clearItems()
+            dao.clearDiary()
+            dao.clearWeights()
+            dao.clearSportDays()
+            dao.clearSportEntries()
+            dao.clearProfile()
+            dao.clearUnlocked()
+            dao.clearCounters()
             d.profile?.let { dao.upsert(it) }
             dao.insertProducts(d.products)
             dao.insertRecipes(d.recipes)
@@ -85,8 +97,8 @@ class Backup(private val repo: Repo) {
             dao.insertUnlocked(d.unlocked)
             dao.insertCounters(d.counters)
         }
-        repo.imageDir.listFiles()?.forEach { it.delete() }
         images.forEach { (name, bytes) -> File(repo.imageDir, name).writeBytes(bytes) }
+        repo.imageDir.listFiles()?.forEach { if (it.name !in images) it.delete() }
         true
     }
 

@@ -15,6 +15,8 @@ import app.tealspoon.core.Shopping
 import app.tealspoon.data.*
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -153,6 +155,13 @@ object Demo {
         repo.imageDir.listFiles()?.forEach { it.delete() }
         if (Backup(repo).read("kein Backup".byteInputStream())) return "fehler: fremde Datei angenommen"
         if (dao.allProducts().isEmpty()) return "fehler: fremde Datei hat Daten gelöscht"
+        // Ein Backup, das beim Einfügen scheitert, darf nichts löschen: Bis 0.5.23 waren die Daten dann weg.
+        val broken = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { it.putNextEntry(ZipEntry("data.json")); it.write(Json.encodeToString(BackupData(products = listOf(product, product))).toByteArray()); it.closeEntry() }
+        }
+        val rows = dao.allProducts()
+        if (runCatching { Backup(repo).read(broken.toByteArray().inputStream()) }.getOrDefault(false)) return "fehler: kaputtes Backup angenommen"
+        if (dao.allProducts() != rows || dao.allRecipes().isEmpty()) return "fehler: kaputtes Backup hat Daten gelöscht"
         if (!Backup(repo).read(file.inputStream())) return "fehler: Backup nicht gelesen"
         if (all() != before) return "fehler: Daten weichen ab"
         val image = dao.product(product.id)?.imageFile ?: return "fehler: Bildname fehlt"

@@ -263,7 +263,7 @@ object Tour {
         }
         step("Nährstoffe") { r.tap("Nährstoffe:", part = true); r.see("Am meisten aus"); r.see("Ballaststoffe"); r.see("höchstens") }
         step("Essen planen") {
-            r.tap("Nächster Tag"); r.see("kcal geplant"); r.tap("Snacks"); r.tap("Proteinriegel Haselnuss"); r.tap("Einplanen")
+            r.tap("Nächster Tag"); r.see("kcal geplant"); r.tap("Snacks"); r.write("Apfel, Reis, Skyr", "protein"); r.tap("Proteinriegel Haselnuss"); r.tap("Einplanen")
             r.until("Eintrag nicht geplant") { dao.allDiary().any { it.day == t + 1 && it.meal == 3 && it.planned } }
         }
         step("Tag kopieren") {

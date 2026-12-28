@@ -92,6 +92,16 @@ interface AppDao {
     @Insert suspend fun insertSportEntries(x: List<SportEntry>)
     @Insert suspend fun insertUnlocked(x: List<Unlocked>)
     @Insert suspend fun insertCounters(x: List<Counter>)
+    @Query("DELETE FROM product") suspend fun clearProducts()
+    @Query("DELETE FROM recipe") suspend fun clearRecipes()
+    @Query("DELETE FROM recipe_item") suspend fun clearItems()
+    @Query("DELETE FROM diary") suspend fun clearDiary()
+    @Query("DELETE FROM weight") suspend fun clearWeights()
+    @Query("DELETE FROM sport_day") suspend fun clearSportDays()
+    @Query("DELETE FROM sport_entry") suspend fun clearSportEntries()
+    @Query("DELETE FROM profile") suspend fun clearProfile()
+    @Query("DELETE FROM unlocked") suspend fun clearUnlocked()
+    @Query("DELETE FROM counter") suspend fun clearCounters()
 }
 
 @Database(
