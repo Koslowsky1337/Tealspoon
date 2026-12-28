@@ -69,9 +69,14 @@ fun OffersSheet(name: String, product: Product?, onRemember: (Product, String) -
             Rule()
         }
         Gap(14.dp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Anderer Begriff", other, { other = it.take(60) }, Modifier.weight(1f), onDone = ::searchOther)
+        val field = @Composable { m: Modifier -> Field("Anderer Begriff", other, { other = it.take(60) }, m, onDone = ::searchOther) }
+        if (roomy()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            field(Modifier.weight(1f))
             LineButton("Suchen", ::searchOther, enabled = other.isNotBlank())
+        } else {
+            field(Modifier.fillMaxWidth())
+            Gap(10.dp)
+            LineButton("Suchen", ::searchOther, Modifier.fillMaxWidth(), enabled = other.isNotBlank())
         }
         if (failed) { Gap(12.dp); Hint("Auf diesem Gerät ist kein Browser eingerichtet.", warn = true) }
         Gap(12.dp)

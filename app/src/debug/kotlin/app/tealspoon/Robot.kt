@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.Hyphens
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -33,6 +34,7 @@ import app.tealspoon.data.OffResult
 import app.tealspoon.data.OpenFoodFacts
 import app.tealspoon.data.Repo
 import app.tealspoon.ui.TealspoonTheme
+import app.tealspoon.ui.splitsWord
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
@@ -81,6 +83,7 @@ class TourActivity : ComponentActivity() {
         super.attachBaseContext(newBase)
         applyOverrideConfiguration(Configuration().apply {
             setLocale(Locale.GERMANY)
+            uiMode = Configuration.UI_MODE_NIGHT_YES
             look?.let { l ->
                 fontScale = l.font
                 val m = newBase.resources.displayMetrics
@@ -262,18 +265,27 @@ class Robot(private val activity: TourActivity) {
         }
     }
 
-    /** Texte, die abgeschnitten sind oder mitten im Wort umbrechen. */
-    fun cramped(): List<String> = nodes(merged = false).mapNotNull { n ->
-        val found = mutableListOf<TextLayoutResult>()
-        n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(found)
-        val l = found.firstOrNull() ?: return@mapNotNull null
-        val text = l.layoutInput.text.text
-        fun solid(i: Int) = text[i].isLetterOrDigit()
-        val broken = (0 until l.lineCount - 1).any { val e = l.getLineEnd(it); e in 1 until text.length && solid(e - 1) && solid(e) }
-        when {
-            broken -> "bricht um: ${text.take(40)}"
-            l.hasVisualOverflow -> "abgeschnitten: ${text.take(40)}"
-            else -> null
-        }
-    }.distinct()
+    /**
+     * Texte im obersten Fenster, die abgeschnitten sind oder falsch umbrechen, und Felder, in die der Inhalt nicht passt.
+     * Aufzählungen und zweizeilige Namen dürfen mit „…“ enden.
+     */
+    fun cramped(): List<String> {
+        val top = windows().asReversed().map { roots(it) }.firstOrNull { it.isNotEmpty() } ?: return listOf("kein Fenster")
+        val density = activity.resources.displayMetrics.density
+        return top.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
+            val found = mutableListOf<TextLayoutResult>()
+            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(found)
+            val l = found.firstOrNull() ?: return@mapNotNull null
+            val input = l.layoutInput
+            val text = input.text.text
+            val width = l.multiParagraph.intrinsics.maxIntrinsicWidth
+            when {
+                n.config.contains(SemanticsActions.SetText) -> if (input.maxLines == 1 && text.isNotEmpty() && width + 32 * density > n.size.width) "Feld zu schmal: $text" else null
+                splitsWord(l) && input.style.hyphens != Hyphens.Auto -> "bricht um: ${text.take(40)}"
+                input.maxLines == 2 || ", " in text -> null
+                l.multiParagraph.didExceedMaxLines || l.multiParagraph.height > l.size.height + 2 -> "abgeschnitten: ${text.take(40)}"
+                else -> null
+            }
+        }.distinct()
+    }
 }

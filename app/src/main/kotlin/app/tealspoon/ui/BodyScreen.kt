@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,10 +119,12 @@ private fun NeedTab(vm: MainVm, body: BodyState, go: (String) -> Unit) {
     if (plan == null) Hint("Trag Geschlecht, Geburtsdatum, Größe und Gewicht ein, dann berechnet die App deinen Bedarf.")
 
     Column {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt("Geschlecht", T.body, modifier = Modifier.weight(1f))
-            Chip("Weiblich", p.sex == Sex.FEMALE, { vm.saveProfile { it.copy(sex = Sex.FEMALE) } })
-            Chip("Männlich", p.sex == Sex.MALE, { vm.saveProfile { it.copy(sex = Sex.MALE) } })
+        FlowRow(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Txt("Geschlecht", T.body, modifier = Modifier.padding(end = 12.dp, top = 6.dp, bottom = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Weiblich", p.sex == Sex.FEMALE, { vm.saveProfile { it.copy(sex = Sex.FEMALE) } })
+                Chip("Männlich", p.sex == Sex.MALE, { vm.saveProfile { it.copy(sex = Sex.MALE) } })
+            }
         }
         Rule()
         ValueRow("Geburtsdatum", p.birthDay?.let { "${LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("d.M.yyyy"))}, $age Jahre" }) { sheet = "birth" }
@@ -208,8 +211,8 @@ fun goalText(plan: EnergyPlan): String = when {
 @Composable
 fun PlanLabel(plan: EnergyPlan, waistRatio: Double? = null) = LabelCard {
     if (plan.adult) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            Txt("Tagesziel", T.h2, C.Ink, Modifier.padding(bottom = 5.dp))
+        Ends {
+            Txt("Tagesziel", T.h2, C.Ink, Modifier.padding(bottom = 5.dp, end = 12.dp))
             Txt("${fmt(plan.target)} kcal", T.big.copy(fontSize = T.h1.fontSize * 1.25f), C.Ink)
         }
         Gap(4.dp)
@@ -235,7 +238,7 @@ fun PlanLabel(plan: EnergyPlan, waistRatio: Double? = null) = LabelCard {
 @Composable
 private fun LabelRow(l: String, v: String) {
     Rule(C.LabelLine)
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) { Txt(l, T.body, C.Ink); Txt(v, T.strong, C.Ink) }
+    Ends(Modifier.padding(vertical = 6.dp)) { Txt(l, T.body, C.Ink, Modifier.padding(end = 12.dp)); Txt(v, T.strong, C.Ink) }
 }
 
 @Composable
@@ -289,8 +292,8 @@ fun BirthForm(start: Long?, confirm: String, onSave: (Long) -> Unit) = Column {
         Field("Tag", d, { d = digits(it, 2); if (datePartDone(it, 31)) jump = month },
             rememberAutoFocus().weight(1f).onFocusChanged { if (!it.isFocused) d = two(d) }, number = true, error = wrong(d, 31))
         Field("Monat", m, { m = digits(it, 2); if (datePartDone(it, 12)) jump = year },
-            Modifier.weight(1f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, error = wrong(m, 12))
-        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.4f).focusRequester(year), number = true, last = true, onDone = save)
+            Modifier.weight(1.25f).focusRequester(month).onFocusChanged { if (!it.isFocused) m = two(m) }, number = true, error = wrong(m, 12))
+        Field("Jahr", y, { y = digits(it, 4) }, Modifier.weight(1.35f).focusRequester(year), number = true, last = true, onDone = save)
     }
     if (date == null && y.length == 4 && d.isNotEmpty() && m.isNotEmpty()) { Gap(10.dp); Hint("Dieses Datum gibt es nicht. Prüfe Tag, Monat und Jahr.", warn = true) }
     Gap(14.dp)
@@ -475,7 +478,7 @@ private fun SportTab(vm: MainVm, body: BodyState) {
         RoundButton(I.Next, "Nächster Monat", { monthStart = first.plusMonths(1).toEpochDay() }, enabled = month < YearMonth.now())
     }
     MonthGrid(monthStart) { d, number, modifier -> DayCell(number, d, body, d == day, modifier) { day = it } }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         listOf("Sport" to C.Teal, "Kein Sport" to C.Outline, "Später" to C.Warn).forEach { (l, c) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Dot(c); Txt(l, T.small, C.Soft) }
         }
@@ -486,7 +489,7 @@ private fun SportTab(vm: MainVm, body: BodyState) {
     LabelCard {
         Row(Modifier.fillMaxWidth()) {
             listOf(fmt(days.toDouble()) to if (days == 1) "Sporttag" else "Sporttage", fmt(entries.sumOf { it.minutes }.toDouble()) to "Minuten", fmt(entries.sumOf { it.kcal }) to "kcal").forEach { (v, l) ->
-                Column(Modifier.weight(1f)) { Txt(v, T.mid, C.Ink); Txt(l, T.small, C.InkSoft) }
+                Column(Modifier.weight(1f).padding(end = 6.dp)) { Txt(v, T.mid, C.Ink, maxLines = 1, fit = true); Txt(l, T.small, C.InkSoft, maxLines = 1, fit = true) }
             }
         }
     }

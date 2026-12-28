@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -273,8 +274,8 @@ private fun DayLabel(eaten: List<DiaryEntry>, planned: List<DiaryEntry>, target:
     val plan = planned.sumOf { it.kcal }
     val left = target - sum
     LabelCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Ends {
+            Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Txt(fmt(if (future) plan else kotlin.math.abs(left)), T.big, C.Ink)
                 Txt(if (future) "kcal geplant" else if (left >= 0) "kcal übrig" else "kcal darüber", T.strong, C.Ink, Modifier.padding(bottom = 5.dp))
             }
@@ -287,8 +288,8 @@ private fun DayLabel(eaten: List<DiaryEntry>, planned: List<DiaryEntry>, target:
         )
         if (!future) {
             Gap(8.dp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Txt("${fmt(sum)} gegessen" + if (plan > 0) ", ${fmt(plan)} geplant" else "", T.small, C.Ink)
+            Ends {
+                Txt("${fmt(sum)} gegessen" + if (plan > 0) ", ${fmt(plan)} geplant" else "", T.small, C.Ink, Modifier.padding(end = 12.dp))
                 if (sport > 0) Txt("${fmt(sport)} durch Sport im Ziel", T.small, C.InkSoft)
             }
         }
@@ -344,8 +345,8 @@ private fun WeekView(vm: MainVm, range: LongRange, diary: List<DiaryEntry>, body
     val o = remember(days) { Overview(days, today()) }
     val future = range.first > today()
     LabelCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Ends {
+            Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val withPlan = days.filter { it.planned > 0 }
                 Txt(if (future) (if (withPlan.isEmpty()) "0" else fmt(withPlan.map { it.planned }.average())) else o.kcal?.let { fmt(it) } ?: "0", T.big, C.Ink)
                 Txt(if (future) "kcal am Tag geplant" else "kcal am Tag", T.strong, C.Ink, Modifier.padding(bottom = 5.dp))
@@ -429,7 +430,7 @@ private fun DayColumn(d: DaySum, scale: Double, modifier: Modifier, onClick: () 
 
 @Composable
 private fun Numbers(main: Color, soft: Color, vararg items: Pair<String, String>) = Row(Modifier.fillMaxWidth()) {
-    items.forEach { (v, l) -> Column(Modifier.weight(1f)) { Txt(v, T.mid, main); Txt(l, T.small, soft) } }
+    items.forEach { (v, l) -> Column(Modifier.weight(1f).padding(end = 6.dp)) { Txt(v, T.mid, main, maxLines = 1, fit = true); Txt(l, T.small, soft, maxLines = 1, fit = true) } }
 }
 
 @Composable
@@ -452,7 +453,7 @@ private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState
             if (ratio > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(ratio.coerceIn(.08f, 1f)).height(4.dp).background(if (s.logged) C.Teal else C.Outline))
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         listOf("Gegessen" to C.Teal, "Geplant" to C.Outline, "Sport" to C.Leaf).forEach { (l, c) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Dot(c); Txt(l, T.small, C.Soft) }
         }
@@ -462,7 +463,7 @@ private fun MonthView(range: LongRange, diary: List<DiaryEntry>, body: BodyState
         if (o.averageDays > 0) {
             Gap(12.dp)
             Rule(C.LabelLine)
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) { Txt("Kalorien am Tag", T.body, C.Ink, Modifier.weight(1f)); Txt(fmt(o.kcal!!) + (o.target?.let { " von ${fmt(it)}" } ?: ""), T.strong, C.Ink) }
+            Ends(Modifier.padding(vertical = 7.dp)) { Txt("Kalorien am Tag", T.body, C.Ink, Modifier.padding(end = 12.dp)); Txt(fmt(o.kcal!!) + (o.target?.let { " von ${fmt(it)}" } ?: ""), T.strong, C.Ink) }
             Rule(C.LabelLine)
         }
         Gap(8.dp)

@@ -72,12 +72,15 @@ fun AchievementsScreen(vm: MainVm, back: () -> Unit) {
                             Box(Modifier.size(46.dp).clip(CircleShape).background(if (date != null) C.Teal else C.Surface), contentAlignment = Alignment.Center) {
                                 Icon(groupIcon(group), null, tint = if (date != null) C.Ink else C.Soft, modifier = Modifier.size(24.dp))
                             }
+                            val state = if (date != null) dateText(date) else if (a.goal > 1) "$value von ${a.goal}" else ""
+                            val beside = roomy()
                             Column(Modifier.weight(1f)) {
                                 Txt(a.title, T.strong)
                                 Txt(a.text, T.small, C.Soft)
+                                if (!beside && state.isNotEmpty()) Txt(state, T.small, if (date != null) C.Teal else C.Soft)
                                 if (date == null && a.goal > 1) { Gap(7.dp); Bar(value / a.goal.toFloat(), C.Leaf, height = 6.dp) }
                             }
-                            Txt(if (date != null) dateText(date) else if (a.goal > 1) "$value von ${a.goal}" else "", T.small, if (date != null) C.Teal else C.Soft)
+                            if (beside) Txt(state, T.small, if (date != null) C.Teal else C.Soft)
                         }
                         Rule()
                     }

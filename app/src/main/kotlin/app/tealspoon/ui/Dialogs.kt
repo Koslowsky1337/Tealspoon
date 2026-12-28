@@ -86,8 +86,8 @@ fun AmountSheet(
             if (quick.isNotEmpty()) Chips { quick.forEach { (l, v) -> Chip(l, amount == v, { text = plain(v) }) } }
             if (meal != null) Chips { MEALS.forEachIndexed { i, l -> Chip(l, m == i, { m = i }) } }
             if (day != null) DayChips(day, onDay)
-            Row(Modifier.fillMaxWidth().clip(Corner).background(C.Label).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Txt("${fmt(t.kcal)} kcal", T.mid, C.Ink)
+            Ends(Modifier.clip(Corner).background(C.Label).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Txt("${fmt(t.kcal)} kcal", T.mid, C.Ink, Modifier.padding(end = 12.dp))
                 Txt("${fmt(t.protein, 1)} g Eiweiß", T.mid, C.Ink)
             }
             MainButton(confirm, { onConfirm(amount, m) }, Modifier.fillMaxWidth(), enabled = amount > 0)
@@ -189,7 +189,7 @@ fun SportSheet(day: Long, kg: Double?, edit: SportEntry?, onClose: () -> Unit, o
             LaunchedEffect(query) { scroll.scrollToItem(0) }
             LazyColumn(Modifier.heightIn(max = 420.dp), scroll) {
                 items(list, key = { it.code }) { x: Sport ->
-                    Row(Modifier.fillMaxWidth().clickable { sport = x }.padding(vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().clickable { sport = x }.padding(vertical = 13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Txt(x.name, T.medium, modifier = Modifier.weight(1f))
                         if (kg != null) Txt("${fmt(Science.sportNetKcal(x.met, kg, 30))} kcal in 30 min", T.small, C.Soft)
                     }
@@ -212,8 +212,8 @@ fun SportSheet(day: Long, kg: Double?, edit: SportEntry?, onClose: () -> Unit, o
                 Field("Dauer", minutes, { v -> if (v.length <= 3) minutes = v.filter { it.isDigit() } }, Modifier.fillMaxWidth(), number = true, suffix = "min")
                 Chips { listOf(20, 30, 45, 60, 90).forEach { v -> Chip("$v min", min == v, { minutes = "$v" }) } }
                 Field(
-                    if (estimate == null) "Verbrannte kcal" else "Verbrannte kcal, falls gemessen", own, { own = it }, Modifier.fillMaxWidth(), number = true, suffix = "kcal", last = true,
-                    hint = "Von Uhr oder Gerät: die aktiven Kalorien, nicht die gesamten.",
+                    "Verbrannte kcal", own, { own = it }, Modifier.fillMaxWidth(), number = true, suffix = "kcal", last = true,
+                    hint = (if (estimate == null) "" else "Nur falls gemessen. ") + "Von Uhr oder Gerät: die aktiven Kalorien, nicht die gesamten.",
                 )
                 LabelCard {
                     val value = typed ?: estimate

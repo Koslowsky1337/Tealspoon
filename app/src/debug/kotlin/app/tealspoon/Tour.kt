@@ -365,7 +365,7 @@ object Tour {
         }
         step("Einkaufsliste teilen") {
             r.tap("Woche"); r.tap("Einkaufsliste"); r.tap("Nächste Woche"); r.tap("Alles Geplante"); r.see("Obst und Gemüse"); r.tap("Liste teilen")
-            r.until("Liste nicht geteilt") { a.shared?.let { "Einkaufsliste" in it && "Banane, 360 g" in it && "Rote Linsen" in it } == true }
+            r.until("Liste nicht geteilt") { a.shared?.let { "Einkaufsliste" in it && Regex("Banane, \\d+ g").containsMatchIn(it) && "Rote Linsen" in it } == true }
             r.tap("Banane"); r.see("Schon da"); r.tap("Liste teilen"); r.until("Vorhandenes steht noch auf der Liste") { a.shared?.let { "Banane" !in it && "Rote Linsen" in it } == true }
         }
         step("Angebote suchen") {

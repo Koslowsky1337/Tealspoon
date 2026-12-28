@@ -89,10 +89,10 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private val vm: MainVm by viewModels()
 
-    /** Die App ist deutsch. Damit passen auch Kalender und Systemtexte, wenn das Gerät anders eingestellt ist. */
+    /** Die App ist deutsch und dunkel. Damit passen auch Kalender, Systemtexte und Leisten, wenn das Gerät anders eingestellt ist. */
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        applyOverrideConfiguration(Configuration().apply { setLocale(Locale.GERMANY) })
+        applyOverrideConfiguration(Configuration().apply { setLocale(Locale.GERMANY); uiMode = Configuration.UI_MODE_NIGHT_YES })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -226,7 +226,7 @@ private fun RowScope.NavItem(label: String, icon: ImageVector, on: Boolean, onCl
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
-        Txt(label, T.small, color, maxLines = 1)
+        Txt(label, T.small, color, maxLines = 1, fit = true)
     }
 }
 

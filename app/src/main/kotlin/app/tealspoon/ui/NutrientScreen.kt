@@ -59,7 +59,7 @@ private fun amount(n: Nutrient, a: Amount) = (if (a.partial) "≥ " else "") + f
 /** Sechs Nährstoffe auf einen Blick. Ein Tipp öffnet die Erklärungen. */
 @Composable
 fun NutrientGrid(s: NutrientState, onClick: () -> Unit) {
-    val rows = listOf(listOf(Nutrient.PROTEIN, Nutrient.FIBER, Nutrient.CARBS), listOf(Nutrient.FAT, Nutrient.SAT_FAT, Nutrient.SALT))
+    val rows = listOf(Nutrient.PROTEIN, Nutrient.FIBER, Nutrient.CARBS, Nutrient.FAT, Nutrient.SAT_FAT, Nutrient.SALT).chunked(if (roomy()) 3 else 2)
     val spoken = rows.flatten().joinToString(". ") { n -> "${n.label} ${amount(n, s.amounts.getValue(n))}" + (s.goals[n]?.let { " von ${n.rule} ${fmt(it, n.digits)}" } ?: "") }
     Column(
         Modifier.fillMaxWidth().clip(Corner).clickable(onClickLabel = "Nährstoffe erklären", onClick = onClick)
@@ -72,10 +72,10 @@ fun NutrientGrid(s: NutrientState, onClick: () -> Unit) {
                     val a = s.amounts.getValue(n)
                     val goal = s.goals[n]
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Txt(if (n == Nutrient.SAT_FAT) "davon gesättigt" else n.label, T.small, C.Soft, maxLines = 1)
+                        Txt(if (n == Nutrient.SAT_FAT) "davon gesättigt" else n.label, T.small, C.Soft, maxLines = 1, fit = true)
                         Txt(amount(n, a), T.num, if (n.over(a.value, goal)) C.Warn else C.Text)
                         NutrientBar(n, a.value, goal)
-                        if (goal != null) Txt("${if (n.kind == GoalKind.MAX) "max. " else if (n.kind == GoalKind.MIN) "Ziel " else "etwa "}${fmt(goal, 0)} g", T.small, C.Soft, maxLines = 1)
+                        if (goal != null) Txt("${if (n.kind == GoalKind.MAX) "max. " else if (n.kind == GoalKind.MIN) "Ziel " else "etwa "}${fmt(goal, 0)} g", T.small, C.Soft, maxLines = 1, fit = true)
                     }
                 }
             }
@@ -113,10 +113,12 @@ fun NutrientScreen(vm: MainVm, back: () -> Unit) {
                 val a = s.amounts.getValue(n)
                 val goal = s.goals[n]
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Heading(n.label, modifier = Modifier.weight(1f))
-                        Txt(amount(n, a), T.num, if (n.over(a.value, goal)) C.Warn else C.Text)
-                        if (goal != null) Txt("  ${n.rule} ${fmt(goal, 0)} g", T.body, C.Soft)
+                    Ends {
+                        Heading(n.label, modifier = Modifier.padding(end = 12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Txt(amount(n, a), T.num, if (n.over(a.value, goal)) C.Warn else C.Text)
+                            if (goal != null) Txt("${n.rule} ${fmt(goal, 0)} g", T.body, C.Soft)
+                        }
                     }
                     NutrientBar(n, a.value, goal)
                     Txt(n.text, T.body, C.Body)

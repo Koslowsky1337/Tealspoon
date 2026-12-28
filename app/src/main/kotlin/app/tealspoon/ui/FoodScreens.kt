@@ -86,8 +86,8 @@ private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = fal
                 Txt(name, T.medium, maxLines = 2)
                 if (sub.isNotEmpty()) Txt(sub, T.small, if (warn) C.Warn else C.Soft, maxLines = 1)
             }
-            Txt(fmt(n.kcal), T.num, modifier = Modifier.width(44.dp), align = TextAlign.End)
-            Txt(fmt(n.protein, 1), T.num, C.Leaf, Modifier.width(44.dp), TextAlign.End)
+            Txt(fmt(n.kcal), T.num, modifier = Modifier.width(col(44.dp)), align = TextAlign.End, maxLines = 1, fit = true)
+            Txt(fmt(n.protein, 1), T.num, C.Leaf, Modifier.width(col(44.dp)), TextAlign.End, 1, true)
         }
         Rule()
     }
@@ -96,8 +96,8 @@ private fun FoodRow(name: String, sub: String, n: Nutrition, warn: Boolean = fal
 @Composable
 internal fun ListHead() = Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Txt("Pro 100 g oder ml", T.small, C.Soft, Modifier.weight(1f))
-    Txt("kcal", T.small, C.Soft, Modifier.width(44.dp), TextAlign.End)
-    Txt("Eiweiß", T.small, C.Soft, Modifier.width(44.dp), TextAlign.End)
+    Txt("kcal", T.small, C.Soft, Modifier.width(col(44.dp)), TextAlign.End, 1, true)
+    Txt("Eiweiß", T.small, C.Soft, Modifier.width(col(44.dp)), TextAlign.End, 1, true)
 }
 
 @Composable
@@ -152,7 +152,7 @@ fun ProductsScreen(vm: MainVm, go: (String) -> Unit) {
         }
         SearchBox(query, { query = it }, "Name oder Marke")
         Gap(10.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chips {
             Chip("Alle ${products.size}", filter == 0, { vm.productFilter.value = 0 })
             if (pending > 0) Chip("Prüfen $pending", filter == 1, { vm.productFilter.value = 1 }, fg = C.Warn)
             Chip("Ohne Barcode", filter == 2, { vm.productFilter.value = 2 })
@@ -360,22 +360,10 @@ fun EditProductScreen(vm: MainVm, id: Long, barcode: String?, startName: String,
             Field("Name", name, { name = it.take(120) }, Modifier.fillMaxWidth())
             Field("Marke (freiwillig)", brand, { brand = it.take(60) }, Modifier.fillMaxWidth())
             Segments(listOf("Werte pro 100 g", "Werte pro 100 ml"), if (liquid) 1 else 0, { liquid = it == 1 })
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Brennwert", kcal, { kcal = it }, Modifier.weight(1f), number = true, suffix = "kcal")
-                Field("Eiweiß", protein, { protein = it }, Modifier.weight(1f), number = true, suffix = "g")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Fett", fat, { fat = it }, Modifier.weight(1f), number = true, suffix = "g")
-                Field("gesättigt", sat, { sat = it }, Modifier.weight(1f), number = true, suffix = "g")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Kohlenhydrate", carbs, { carbs = it }, Modifier.weight(1f), number = true, suffix = "g")
-                Field("davon Zucker", sugar, { sugar = it }, Modifier.weight(1f), number = true, suffix = "g")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Ballaststoffe", fiber, { fiber = it }, Modifier.weight(1f), number = true, suffix = "g")
-                Field("Salz", salt, { salt = it }, Modifier.weight(1f), number = true, suffix = "g", last = true)
-            }
+            FieldPair({ Field("Brennwert", kcal, { kcal = it }, it, number = true, suffix = "kcal") }, { Field("Eiweiß", protein, { protein = it }, it, number = true, suffix = "g") })
+            FieldPair({ Field("Fett", fat, { fat = it }, it, number = true, suffix = "g") }, { Field("gesättigt", sat, { sat = it }, it, number = true, suffix = "g") })
+            FieldPair({ Field("Kohlenhydrate", carbs, { carbs = it }, it, number = true, suffix = "g") }, { Field("davon Zucker", sugar, { sugar = it }, it, number = true, suffix = "g") })
+            FieldPair({ Field("Ballaststoffe", fiber, { fiber = it }, it, number = true, suffix = "g") }, { Field("Salz", salt, { salt = it }, it, number = true, suffix = "g", last = true) })
             if (tooMuch) Hint("Mehr als 100 g Nährstoff oder 905 kcal pro 100 g sind nicht möglich.", warn = true)
             else if (result != null && Science.nutritionLooksWrong(result)) Hint("Brennwert und Nährstoffe passen rechnerisch nicht zusammen. Hast du kJ statt kcal eingetragen?", warn = true)
             Gap(4.dp)
@@ -420,7 +408,7 @@ fun ReviewScreen(vm: MainVm, id: Long, back: () -> Unit) {
                     fun v(x: Double?) = if (x == null) "–" else "${fmt(x, a.digits)} ${a.unit}"
                     Rule(C.LabelLine)
                     Row(Modifier.fillMaxWidth().background(if (c) C.WarnTint else C.Label).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Txt(a.label, st, C.Ink, Modifier.weight(1.5f)); Txt(v(a.value), st, C.Ink, Modifier.weight(1f), TextAlign.End); Txt(v(b.value), st, C.Ink, Modifier.weight(1f), TextAlign.End)
+                        Txt(a.label, st, C.Ink, Modifier.weight(1.5f), fit = true); Txt(v(a.value), st, C.Ink, Modifier.weight(1f), TextAlign.End); Txt(v(b.value), st, C.Ink, Modifier.weight(1f), TextAlign.End)
                     }
                 }
             }
@@ -463,7 +451,7 @@ fun RecipesScreen(vm: MainVm, go: (String) -> Unit) {
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Txt("Pro Portion", T.small, C.Soft, Modifier.weight(1f)); Txt("kcal", T.small, C.Soft, Modifier.width(50.dp), TextAlign.End); Txt("Eiweiß", T.small, C.Soft, Modifier.width(50.dp), TextAlign.End)
+                Txt("Pro Portion", T.small, C.Soft, Modifier.weight(1f)); Txt("kcal", T.small, C.Soft, Modifier.width(col(50.dp)), TextAlign.End, 1, true); Txt("Eiweiß", T.small, C.Soft, Modifier.width(col(50.dp)), TextAlign.End, 1, true)
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(recipes, key = { it.recipe.id }) { r ->
@@ -474,8 +462,8 @@ fun RecipesScreen(vm: MainVm, go: (String) -> Unit) {
                                 Txt(r.recipe.name, T.medium, maxLines = 2)
                                 Txt("${r.items.size} Zutaten, ${amountText(r.recipe.portions.toDouble(), "Portion")}", T.small, C.Soft)
                             }
-                            Txt(fmt(t.kcal), T.num, modifier = Modifier.width(50.dp), align = TextAlign.End)
-                            Txt(fmt(t.protein, 1), T.num, C.Leaf, Modifier.width(50.dp), TextAlign.End)
+                            Txt(fmt(t.kcal), T.num, modifier = Modifier.width(col(50.dp)), align = TextAlign.End, maxLines = 1, fit = true)
+                            Txt(fmt(t.protein, 1), T.num, C.Leaf, Modifier.width(col(50.dp)), TextAlign.End, 1, true)
                         }
                         Rule()
                     }
@@ -521,8 +509,8 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
             LabelCard(padding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
                 Segments(listOf("1 Portion", "100 g fertig", "Gesamt"), view, { view = it }, light = true)
                 Gap(12.dp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Txt(fmt(t.kcal), T.big, C.Ink); Txt("kcal", T.strong, C.Ink, Modifier.padding(bottom = 5.dp)) }
+                Ends {
+                    Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Txt(fmt(t.kcal), T.big, C.Ink); Txt("kcal", T.strong, C.Ink, Modifier.padding(bottom = 5.dp)) }
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Txt(fmt(t.protein, 1), T.big, C.Ink); Txt("g Eiweiß", T.strong, C.Ink, Modifier.padding(bottom = 5.dp)) }
                 }
                 Gap(4.dp)
@@ -555,8 +543,8 @@ fun RecipeScreen(vm: MainVm, id: Long, back: () -> Unit, go: (String) -> Unit) {
                             if (i.amount == 0.0) Txt("Menge fehlt", T.small, C.Warn) else Txt("${fmtAmount(i.amount)} ${p?.unit ?: "g"}", T.small, C.Soft)
                         }
                         val x = p?.let { totals(it, i.amount) } ?: Totals()
-                        Txt(fmt(x.kcal), T.num, modifier = Modifier.width(50.dp), align = TextAlign.End)
-                        Txt(fmt(x.protein, 1), T.num, C.Leaf, Modifier.width(50.dp), TextAlign.End)
+                        Txt(fmt(x.kcal), T.num, modifier = Modifier.width(col(50.dp)), align = TextAlign.End, maxLines = 1, fit = true)
+                        Txt(fmt(x.protein, 1), T.num, C.Leaf, Modifier.width(col(50.dp)), TextAlign.End, 1, true)
                     }
                     Rule()
                 }

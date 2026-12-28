@@ -195,7 +195,9 @@ object DebugTools {
             withContext(Dispatchers.IO) {
                 val c = java.net.URL(Offers.url("Haferflocken")).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 10_000; c.readTimeout = 10_000
-                try { ok(c.responseCode == 200, "Antwort ${c.responseCode}") } finally { c.disconnect() }
+                try { ok(c.responseCode == 200, "Antwort ${c.responseCode}") }
+                catch (e: javax.net.ssl.SSLException) { if (Build.VERSION.SDK_INT < 29) "ok übersprungen, die Seite braucht den Browser" else throw e }  // Alte Android-Versionen können deren Verschlüsselung nur im Browser.
+                finally { c.disconnect() }
             }
         }
         check("Tagebuch als Tabelle") { Demo.csv(context.applicationContext) }

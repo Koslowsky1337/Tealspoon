@@ -215,11 +215,14 @@ fun AmountsScreen(vm: MainVm, id: Long, back: () -> Unit, done: () -> Unit) {
                 Column {
                     Txt(p?.name ?: "Gelöschtes Produkt", T.medium, maxLines = 2)
                     Gap(6.dp)
+                    val pack = p?.let { Shopping.packSize(it.packaging, unit) }
+                    val packChip = @Composable { pack?.let { Chip("Packung, ${fmtAmount(it)} $unit", i.amount == it, { set(plain(it)) }) }; Unit }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Field("Menge", texts[i.id] ?: if (i.amount > 0) plain(i.amount) else "", ::set, Modifier.weight(1f), number = true, suffix = unit, last = n == r.items.lastIndex)
-                        p?.let { Shopping.packSize(it.packaging, unit) }?.let { pack -> Chip("Packung, ${fmtAmount(pack)} $unit", i.amount == pack, { set(plain(pack)) }) }
+                        if (roomy()) packChip()
                         RoundButton(I.Trash, "${p?.name ?: "Zutat"} entfernen", { vm.delete(i) })
                     }
+                    if (!roomy() && pack != null) { Gap(8.dp); packChip() }
                 }
             }
         }

@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,8 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,17 +52,23 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,11 +83,59 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** Genug Platz, um Dinge nebeneinander zu zeigen? Auf kleinen Bildschirmen und mit großer Schrift stehen sie untereinander. */
+@Composable
+fun roomy(): Boolean = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale >= 330
+
+/** Breite einer Zahlenspalte. Sie wächst mit der Schrift ein Stück mit. */
+@Composable
+fun col(width: Dp): Dp = width * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+
+/** Bricht ein Wort mitten durch? */
+fun splitsWord(l: TextLayoutResult): Boolean {
+    val text = l.layoutInput.text.text
+    return (0 until l.lineCount - 1).any { val e = l.getLineEnd(it); e in 1 until text.length && text[e - 1].isLetterOrDigit() && text[e].isLetterOrDigit() }
+}
+
+/**
+ * Text der App. Passt ein Wort nicht in die Zeile, wird es richtig getrennt.
+ * fit: für Knöpfe, Reiter und Zahlen. Dort wird stattdessen die Schrift etwas kleiner.
+ */
 @Composable
 fun Txt(
     text: String, style: TextStyle = T.body, color: Color = C.Text, modifier: Modifier = Modifier,
-    align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE,
-) = Text(text, modifier = modifier, style = style, color = color, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE, fit: Boolean = false,
+) {
+    var scale by remember(text, style) { mutableFloatStateOf(1f) }
+    var hyphens by remember(text, style) { mutableStateOf(false) }
+    val now = when {
+        scale < 1f -> style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale)
+        hyphens -> style.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph, localeList = LocaleList("de"))
+        else -> style
+    }
+    Text(
+        text, modifier = modifier, style = now, color = color, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { l ->
+            if (splitsWord(l) || fit && maxLines == 1 && l.didOverflowHeight) {
+                val need = l.multiParagraph.intrinsics.let { if (maxLines == 1) it.maxIntrinsicWidth else it.minIntrinsicWidth }
+                if (!fit) hyphens = true
+                else if (scale > .5f) scale = (scale * l.layoutInput.constraints.maxWidth / need).coerceIn(.5f, scale * .95f)
+            }
+        },
+    )
+}
+
+/** Links und rechts, solange beides in eine Zeile passt, sonst untereinander. */
+@Composable
+fun Ends(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.Bottom) { content() }
+
+/** Zwei Eingabefelder nebeneinander, bei wenig Platz untereinander. */
+@Composable
+fun FieldPair(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) {
+    if (roomy()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+    else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
+}
 
 @Composable
 fun Heading(text: String, style: TextStyle = T.h2, color: Color = C.Text, modifier: Modifier = Modifier) =
@@ -108,7 +165,7 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier.heightIn(min = 50.dp).clip(Corner).background(if (enabled) bg else bg.copy(alpha = .35f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, T.button, fg, align = TextAlign.Center) }
+    ) { Txt(text, T.button, fg, align = TextAlign.Center, fit = true) }
 }
 
 @Composable
@@ -117,7 +174,7 @@ fun LineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier.heightIn(min = 50.dp).clip(Corner).border(1.5.dp, if (enabled) color else color.copy(alpha = .35f), Corner)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, T.button, if (enabled) color else color.copy(alpha = .35f), align = TextAlign.Center) }
+    ) { Txt(text, T.button, if (enabled) color else color.copy(alpha = .35f), align = TextAlign.Center, fit = true) }
 }
 
 /** Das helle Etikett: das wiederkehrende Element der App. */
@@ -140,21 +197,21 @@ fun Chip(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick).semantics { selected = on }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, T.button.copy(fontSize = T.small.fontSize), (if (on) C.Ink else fg).copy(alpha = alpha), align = TextAlign.Center) }
+    ) { Txt(text, T.button.copy(fontSize = T.small.fontSize), (if (on) C.Ink else fg).copy(alpha = alpha), align = TextAlign.Center, fit = true) }
 }
 
 /** Umschalter mit gleich breiten Feldern. */
 @Composable
 fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, light: Boolean = false) {
-    Row(modifier.fillMaxWidth().clip(Corner).background(if (light) C.LabelTint else C.Surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(Corner).background(if (light) C.LabelTint else C.Surface).padding(3.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         labels.forEachIndexed { i, l ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(4.dp))
+                Modifier.weight(1f).heightIn(min = 44.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                     .background(if (!on) Color.Transparent else if (light) C.Ink else C.Active)
                     .clickable(role = Role.Tab) { onSelect(i) }.semantics { this.selected = on }.padding(4.dp),
                 contentAlignment = Alignment.Center,
-            ) { Txt(l, T.button.copy(fontSize = T.small.fontSize), if (light) (if (on) C.Label else C.Ink) else if (on) C.Text else C.Soft, align = TextAlign.Center) }
+            ) { Txt(l, T.button.copy(fontSize = T.small.fontSize), if (light) (if (on) C.Label else C.Ink) else if (on) C.Text else C.Soft, align = TextAlign.Center, fit = true) }
         }
     }
 }
@@ -224,7 +281,7 @@ fun rememberAutoFocus(): Modifier {
 fun SearchBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     TextField(
         value, onChange, modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(I.Search, null, tint = C.Soft) },
         trailingIcon = if (value.isEmpty()) null else {
             { Icon(I.Close, "Suche leeren", tint = C.Soft, modifier = Modifier.clip(CircleShape).clickable { onChange("") }.padding(10.dp)) }
