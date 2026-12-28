@@ -496,6 +496,8 @@ def update():
     see("kcal übrig")
     shot("1-nach-dem-update")
     tap("Körper", last=True)
+    see("2.512 kcal" if time.strftime("%Y%m%d") < "20270514" else "Tagesziel")  # ab dem Geburtstag im Mai rechnet die App mit einem Jahr mehr
+    scroll()
     see("178 cm")
     see("82,0 kg")
     shot("2-angaben-noch-da")
